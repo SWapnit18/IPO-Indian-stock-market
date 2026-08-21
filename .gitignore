@@ -1,0 +1,4 @@
+node_modules/
+.env
+data/ipo-cache.json
+data/gmp-history.json

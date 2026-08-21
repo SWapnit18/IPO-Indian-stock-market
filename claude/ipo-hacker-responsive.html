@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>IPO Hacker — Terminal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0d10;
+    --panel:#12161b;
+    --panel-2:#161b21;
+    --line:#232a32;
+    --text:#e6e9ec;
+    --sub:#8894a0;
+    --green:#00d68f;
+    --red:#ff5c5c;
+    --amber:#f5a623;
+    --blue:#4da3ff;
+    --purple:#8b5cf6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Space Grotesk',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  ::-webkit-scrollbar{height:6px;width:6px;}
+  ::-webkit-scrollbar-thumb{background:#2c333c;border-radius:3px;}
+  ::-webkit-scrollbar-track{background:#0d1116;}
+
+  /* ---- Ticker tape ---- */
+  .ticker-wrap{
+    background:#000; border-bottom:1px solid var(--line);
+    overflow:hidden; white-space:nowrap; padding:7px 0;
+    position:relative;
+  }
+  .ticker-track{display:inline-block; animation:scroll 32s linear infinite;}
+  .ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll{ from{transform:translateX(0);} to{transform:translateX(-50%);} }
+  .tick-item{
+    display:inline-flex; align-items:center; gap:6px; margin-right:34px; 
+    font-family:'IBM Plex Mono',monospace; font-size:12px;
+  }
+  .tick-item .name{color:#c6cdd4; letter-spacing:.02em;}
+  .up{color:var(--green);} .down{color:var(--red);}
+
+  /* ---- Layout ---- */
+  .shell{display:flex; min-height:100vh;}
+  .sidebar{
+    width:240px; flex-shrink:0; background:var(--panel);
+    border-right:1px solid var(--line); padding:18px 0;
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    transition:transform .25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .brand{
+    padding:0 18px 18px; border-bottom:1px solid var(--line); 
+    margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .brand .mark{
+    font-size:10px; letter-spacing:.18em; color:var(--amber); 
+    font-family:'IBM Plex Mono',monospace; font-weight:600;
+  }
+  .brand h1{font-size:20px; margin:4px 0 0; font-weight:700; letter-spacing:-.02em;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px; padding:12px 18px; cursor:pointer;
+    font-size:13.5px; color:var(--sub); border-left:3px solid transparent; 
+    transition:all .18s cubic-bezier(0.4, 0, 0.2, 1);
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  .nav-item:hover{color:var(--text); background:rgba(255,255,255,.03);}
+  .nav-item:active{transform:scale(0.98);}
+  .nav-item.active{
+    color:var(--text); border-left-color:var(--amber); 
+    background:linear-gradient(90deg, rgba(245,166,35,.08) 0%, rgba(245,166,35,.02) 100%);
+  }
+  .nav-num{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; 
+    color:#4a525c; width:20px; font-weight:600;
+  }
+  .nav-icon{font-size:16px; opacity:.7;}
+  .nav-item.active .nav-icon{opacity:1;}
+
+  .main{flex:1; min-width:0; padding:24px 28px 80px; max-width:1600px; margin:0 auto; width:100%;}
+  .page-head{
+    display:flex; align-items:baseline; justify-content:space-between; 
+    margin-bottom:20px; flex-wrap:wrap; gap:12px;
+  }
+  .page-head h2{font-size:22px; margin:0; font-weight:700; letter-spacing:-.02em;}
+  .page-head p{margin:3px 0 0; color:var(--sub); font-size:13px; line-height:1.5;}
+
+  /* ---- Mobile top bar & drawer ---- */
+  .mobile-topbar{display:none;}
+  .sidebar-overlay{display:none;}
+  .hamburger{
+    width:38px; height:38px; border:1px solid var(--line); border-radius:8px; 
+    background:var(--panel-2); display:flex; align-items:center; 
+    justify-content:center; cursor:pointer; flex-shrink:0;
+    transition:all .2s;
+  }
+  .hamburger:hover{background:var(--panel); border-color:#3a424c;}
+  .hamburger:active{transform:scale(0.95);}
+  .hamburger span{
+    display:block; width:16px; height:2px; background:var(--text); 
+    position:relative; transition:.2s;
+  }
+  .hamburger span::before, .hamburger span::after{
+    content:''; display:block; width:16px; height:2px; background:var(--text); 
+    position:absolute; transition:.2s;
+  }
+  .hamburger span::before{top:-5px;}
+  .hamburger span::after{top:5px;}
+  .sidebar-close{display:none;}
+
+  /* ---- Responsive breakpoints ---- */
+  @media (max-width: 1024px){
+    .sidebar{width:220px;}
+    .main{padding:20px 24px 70px;}
+  }
+
+  @media (max-width: 900px){
+    .mobile-topbar{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line);
+      position:sticky; top:0; z-index:40; backdrop-filter:blur(10px);
+    }
+    .mobile-topbar .brand-inline{display:flex; align-items:center; gap:8px;}
+    .mobile-topbar .brand-inline .mark{
+      font-size:9px; letter-spacing:.16em; color:var(--amber); 
+      font-family:'IBM Plex Mono',monospace; font-weight:600;
+    }
+    .mobile-topbar .brand-inline h1{font-size:16px; font-weight:700;}
+    .shell{display:block;}
+    .sidebar{
+      position:fixed; top:0; left:0; height:100vh; width:80vw; max-width:280px;
+      transform:translateX(-100%); z-index:60; 
+      box-shadow:8px 0 30px rgba(0,0,0,.7);
+    }
+    .sidebar.open{transform:translateX(0);}
+    .sidebar-close{
+      display:block; background:none; border:1px solid var(--line); 
+      color:var(--sub); width:30px; height:30px; border-radius:6px; 
+      cursor:pointer; font-size:16px; transition:.2s;
+    }
+    .sidebar-close:hover{color:var(--text); border-color:#3a424c;}
+    .sidebar-overlay.open{
+      display:block; position:fixed; inset:0; background:rgba(0,0,0,.6); 
+      z-index:50; backdrop-filter:blur(2px);
+    }
+    .main{padding:16px 14px 90px; width:100%;}
+    .page-head{flex-direction:column; align-items:flex-start;}
+    .page-head select{width:100%;}
+    .grid.g4, .grid.g3{grid-template-columns:1fr 1fr; gap:12px;}
+    .grid.g2{grid-template-columns:1fr; gap:12px;}
+    .stat .val{font-size:20px;}
+    .panel-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+    .panel-scroll table{min-width:640px;}
+    table{font-size:12px;}
+    th, td{padding:10px 12px;}
+    button.primary{width:100%;}
+    .tab-row{overflow-x:auto; -webkit-overflow-scrolling:touch; flex-wrap:nowrap;}
+    .tab-btn{flex-shrink:0; white-space:nowrap;}
+  }
+
+  @media (max-width: 600px){
+    .ticker-wrap{padding:6px 0;}
+    .tick-item{font-size:11px; margin-right:24px;}
+    .grid.g4, .grid.g3{grid-template-columns:1fr;}
+    .page-head h2{font-size:19px;}
+    .risk-gauge{width:120px; height:120px;}
+    .main{padding:14px 12px 80px;}
+    table{font-size:11px;}
+    th, td{padding:8px 10px;}
+    .stat{padding:12px 14px;}
+    .stat .lbl{font-size:10px;}
+    .stat .val{font-size:18px;}
+  }
+
+  @media (max-width: 400px){
+    .mobile-topbar{padding:10px 12px;}
+    .mobile-topbar .brand-inline h1{font-size:14px;}
+    .page-head h2{font-size:17px;}
+    .page-head p{font-size:12px;}
+  }
+
+  /* ---- Panels ---- */
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    transition:border-color .2s;
+  }
+  .panel:hover{border-color:#2d3540;}
+  .panel-head{
+    padding:14px 18px; border-bottom:1px solid var(--line); font-size:11px; 
+    letter-spacing:.08em; text-transform:uppercase; color:var(--sub); 
+    display:flex; justify-content:space-between; align-items:center; font-weight:600;
+  }
+
+  /* ---- Tables ---- */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{
+    text-align:left; font-size:10.5px; letter-spacing:.08em; 
+    text-transform:uppercase; color:#5c6570; padding:12px 14px; 
+    border-bottom:1px solid var(--line); font-weight:600;
+    background:rgba(0,0,0,.2);
+  }
+  td{padding:13px 14px; border-bottom:1px solid #1a2027; color:#cfd5db;}
+  tr.row{cursor:pointer; transition:all .15s;}
+  tr.row:hover{background:rgba(255,255,255,.03); transform:translateX(2px);}
+  tr.row:active{transform:scale(0.99);}
+  
+  /* Status pills */
+  .status-pill{
+    font-size:10px; padding:4px 10px; border-radius:20px; 
+    font-family:'IBM Plex Mono',monospace; letter-spacing:.03em; font-weight:600;
+  }
+  .st-open{background:rgba(0,214,143,.12); color:var(--green); border:1px solid rgba(0,214,143,.3);}
+  .st-upcoming{background:rgba(77,163,255,.12); color:var(--blue); border:1px solid rgba(77,163,255,.3);}
+  .st-closed{background:rgba(136,148,160,.12); color:var(--sub); border:1px solid rgba(136,148,160,.3);}
+  .st-listed{background:rgba(245,166,35,.12); color:var(--amber); border:1px solid rgba(245,166,35,.3);}
+
+  /* Badges */
+  .badge{
+    font-size:10px; padding:3px 8px; border-radius:5px; 
+    font-family:'IBM Plex Mono',monospace; font-weight:600;
+  }
+  .b-apply{background:rgba(0,214,143,.15); color:var(--green);}
+  .b-watch{background:rgba(245,166,35,.15); color:var(--amber);}
+  .b-avoid{background:rgba(255,92,92,.15); color:var(--red);}
+
+  /* ---- Grids ---- */
+  .grid{display:grid; gap:16px;}
+  .g2{grid-template-columns:1fr 1fr;}
+  .g3{grid-template-columns:repeat(3,1fr);}
+  .g4{grid-template-columns:repeat(4,1fr);}
+
+  /* Stats cards */
+  .stat{padding:16px 18px;}
+  .stat .lbl{
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; 
+    color:var(--sub); margin-bottom:8px; font-weight:600;
+  }
+  .stat .val{font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:700;}
+
+  /* ---- Forms ---- */
+  input, select{
+    background:#0d1116; border:1px solid var(--line); color:var(--text);
+    padding:10px 12px; border-radius:6px; font-family:'IBM Plex Mono',monospace; 
+    font-size:13px; width:100%; transition:all .2s;
+  }
+  input:focus, select:focus{
+    outline:none; border-color:var(--amber); 
+    box-shadow:0 0 0 3px rgba(245,166,35,.1);
+  }
+  input::placeholder{color:#4a525c;}
+  label{
+    font-size:11px; color:var(--sub); text-transform:uppercase; 
+    letter-spacing:.06em; display:block; margin-bottom:6px; font-weight:600;
+  }
+  .field{margin-bottom:16px;}
+  
+  button.primary{
+    background:var(--amber); color:#0a0d10; border:none; padding:12px 18px; 
+    border-radius:6px; font-family:'Space Grotesk',sans-serif; font-weight:700; 
+    font-size:13px; cursor:pointer; transition:all .2s;
+    text-transform:uppercase; letter-spacing:.02em;
+  }
+  button.primary:hover{filter:brightness(1.1); transform:translateY(-1px); box-shadow:0 4px 12px rgba(245,166,35,.3);}
+  button.primary:active{transform:translateY(0);}
+  
+  button.ghost{
+    background:transparent; border:1px solid var(--line); color:var(--sub);
+    padding:7px 14px; border-radius:6px; font-size:12px; cursor:pointer; 
+    transition:.2s; font-weight:600;
+  }
+  button.ghost:hover{color:var(--text); border-color:#3a424c; background:rgba(255,255,255,.02);}
+
+  /* Progress bars */
+  .bar-track{
+    height:8px; background:#0d1116; border-radius:4px; overflow:hidden; 
+    border:1px solid var(--line);
+  }
+  .bar-fill{
+    height:100%; border-radius:4px; transition:width .4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Gauge */
+  .risk-gauge{position:relative; width:140px; height:140px; margin:0 auto;}
+
+  /* Tabs */
+  .tab-row{display:flex; gap:6px; margin-bottom:16px;}
+  .tab-btn{
+    padding:9px 16px; font-size:12px; border-radius:6px 6px 0 0; cursor:pointer; 
+    color:var(--sub); border:1px solid transparent; transition:.2s; font-weight:600;
+    text-transform:uppercase; letter-spacing:.04em;
+  }
+  .tab-btn:hover{color:var(--text); background:rgba(255,255,255,.02);}
+  .tab-btn.active{
+    color:var(--text); background:var(--panel); 
+    border-color:var(--line); border-bottom-color:var(--panel);
+  }
+
+  /* Utilities */
+  .hidden{display:none !important;}
+  .muted{color:var(--sub);}
+  .pos{color:var(--green);} .neg{color:var(--red);}
+  a.link{color:var(--blue); text-decoration:none; cursor:pointer; transition:.2s;}
+  a.link:hover{text-decoration:underline; color:#6bb8ff;}
+  .footer-note{
+    margin-top:28px; font-size:11px; color:#4a525c; line-height:1.7; 
+    border-top:1px solid var(--line); padding-top:16px;
+  }
+
+  /* Loading animation */
+  .loading{
+    display:inline-block; width:16px; height:16px; border:2px solid var(--line);
+    border-top-color:var(--amber); border-radius:50%; animation:spin .6s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* Fade in animation */
+  .fade-in{
+    animation:fadeIn .4s ease-out;
+  }
+  @keyframes fadeIn{
+    from{opacity:0; transform:translateY(10px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  /* Hover effects for interactive elements */
+  .interactive{
+    transition:all .2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .interactive:hover{
+    transform:translateY(-2px);
+    box-shadow:0 4px 16px rgba(0,0,0,.2);
+  }
+</style>
+</head>
+<body>
+
+<div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"></div></div>
+
+<div class="mobile-topbar">
+  <div class="hamburger" id="hamburgerBtn"><span></span></div>
+  <div class="brand-inline">
+    <span class="mark">IPO://TERMINAL</span>
+    <h1>IPO Hacker</h1>
+  </div>
+  <div style="width:38px;"></div>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="shell">
+  <div class="sidebar" id="sidebarEl">
+    <div class="brand">
+      <div>
+        <div class="mark">IPO://TERMINAL</div>
+        <h1>IPO Hacker</h1>
+      </div>
+      <button class="sidebar-close" id="sidebarCloseBtn">✕</button>
+    </div>
+    <div class="nav-item active" data-page="scanner"><span class="nav-num">01</span><span class="nav-icon">📊</span>IPO Scanner</div>
+    <div class="nav-item" data-page="gmp"><span class="nav-num">02</span><span class="nav-icon">📈</span>GMP Tracker</div>
+    <div class="nav-item" data-page="subscription"><span class="nav-num">03</span><span class="nav-icon">👥</span>Subscription</div>
+    <div class="nav-item" data-page="allotment"><span class="nav-num">04</span><span class="nav-icon">🎯</span>Allotment Calc</div>
+    <div class="nav-item" data-page="valuation"><span class="nav-num">05</span><span class="nav-icon">💎</span>Valuation</div>
+    <div class="nav-item" data-page="simulator"><span class="nav-num">06</span><span class="nav-icon">⚡</span>Simulator</div>
+    <div class="nav-item" data-page="risk"><span class="nav-num">07</span><span class="nav-icon">🎲</span>Risk & Signal</div>
+    <div class="nav-item" data-page="history"><span class="nav-num">08</span><span class="nav-icon">📚</span>IPO History</div>
+    <div class="nav-item" data-page="portfolio"><span class="nav-num">09</span><span class="nav-icon">💼</span>My Portfolio</div>
+    <div class="nav-item" data-page="research"><span class="nav-num">10</span><span class="nav-icon">🔬</span>Research</div>
+  </div>
+
+  <div class="main">

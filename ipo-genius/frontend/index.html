@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d10">
+  <title>IPO Genius — Retail Investor Decision Tool</title>
+  
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg-color: #06080a;
+      --app-bg: #0b0e12;
+      --panel-bg: rgba(20, 24, 33, 0.6);
+      --glass-border: rgba(255, 255, 255, 0.05);
+      --text-main: #f3f4f6;
+      --text-muted: #8e9aab;
+      --primary: #6366f1; /* Indigo */
+      --green: #10b981; /* Emerald */
+      --red: #ef4444; /* Rose */
+      --amber: #f59e0b; /* Amber */
+      --glow-green: rgba(16, 185, 129, 0.15);
+      --glow-red: rgba(239, 68, 68, 0.15);
+      --glow-amber: rgba(245, 158, 11, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-color);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Smart Phone Frame Container (Desktop Centered) */
+    .phone-container {
+      width: 412px;
+      height: 846px;
+      background: #000;
+      border-radius: 48px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 
+                  0 0 0 12px #1c1f26,
+                  0 0 0 13px #2d313c;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 450px) {
+      .phone-container {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    /* Notch, Status bar & Screen Top */
+    .phone-notch {
+      width: 148px;
+      height: 28px;
+      background: #000;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+    }
+
+    .phone-header {
+      height: 48px;
+      padding: 12px 24px 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--app-bg);
+      z-index: 99;
+    }
+
+    .phone-header .right-icons {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* Main View Area */
+    .app-screen {
+      flex: 1;
+      background: var(--app-bg);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .app-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 84px 20px;
+    }
+
+    /* Bottom Nav Bar */
+    .bottom-nav {
+      height: 72px;
+      background: rgba(11, 14, 18, 0.85);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--glass-border);
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 999;
+    }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .nav-tab svg {
+      width: 22px;
+      height: 22px;
+      margin-bottom: 4px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      transition: transform 0.2s;
+    }
+
+    .nav-tab.active {
+      color: var(--primary);
+    }
+
+    .nav-tab:active svg {
+      transform: scale(0.9);
+    }
+
+    /* Typography & Titles */
+    h1, h2, h3, h4 {
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .app-title {
+      font-size: 26px;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fff 40%, var(--text-muted) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    .sub-heading {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    /* Glass Panels */
+    .glass-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 16px;
+      transition: transform 0.25s, box-shadow 0.25s;
+    }
+
+    .glass-card.interactive:active {
+      transform: scale(0.98);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Search Bar */
+    .search-bar {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      margin-bottom: 20px;
+    }
+
+    .search-bar input {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 14px;
+      margin-left: 10px;
+      flex: 1;
+    }
+
+    /* Tab Filters */
+    .filter-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .filter-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* IPO Rows */
+    .ipo-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+    }
+
+    .ipo-row:last-child {
+      border-bottom: none;
+    }
+
+    .ipo-logo-fallback {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--primary);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      margin-right: 12px;
+    }
+
+    .ipo-info {
+      flex: 1;
+    }
+
+    .ipo-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .ipo-sector {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .badge-open { background: rgba(16, 185, 129, 0.12); color: var(--green); }
+    .badge-upcoming { background: rgba(99, 102, 241, 0.12); color: var(--primary); }
+    .badge-closed { background: rgba(239, 68, 68, 0.12); color: var(--red); }
+
+    /* Score Engine Dial UI */
+    .gauge-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 20px 0;
+      position: relative;
+    }
+
+    .gauge-svg {
+      width: 160px;
+      height: 160px;
+    }
+
+    .gauge-bg {
+      fill: none;
+      stroke: #1b212c;
+      stroke-width: 12;
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke: var(--primary);
+      stroke-width: 12;
+      stroke-dasharray: 440;
+      stroke-dashoffset: 440;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      transition: stroke-dashoffset 0.8s ease-in-out;
+    }
+
+    .gauge-label {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -55%);
+      text-align: center;
+    }
+
+    .gauge-score {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 34px;
+      font-weight: 800;
+    }
+
+    .recommendation-badge {
+      margin-top: 14px;
+      padding: 6px 18px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      display: inline-block;
+    }
+
+    .rec-apply { background: var(--green); color: #000; box-shadow: 0 0 15px var(--glow-green); }
+    .rec-neutral { background: var(--amber); color: #000; box-shadow: 0 0 15px var(--glow-amber); }
+    .rec-avoid { background: var(--red); color: #fff; box-shadow: 0 0 15px var(--glow-red); }
+
+    /* Dynamic Grid */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .metric-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .metric-title {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    /* Skeleton Loading screen animation */
+    .skeleton {
+      background: linear-gradient(90deg, #181d26 25%, #242b38 50%, #181d26 75%);
+      background-size: 200% 100%;
+      animation: skeleton-loading 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    @keyframes skeleton-loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Page View Controller */
+    .page-view {
+      display: none;
+    }
+
+    .page-view.active {
+      display: block;
+      animation: fade-in 0.3s forwards;
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Form Fields */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .btn:active {
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--glass-border);
+      margin-top: 10px;
+    }
+
+    .list-arrow {
+      fill: none;
+      stroke: var(--text-muted);
+      stroke-width: 2;
+      width: 16px;
+      height: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Phone Mockup Device Frame -->
+  <div class="phone-container">
+    <div class="phone-notch"></div>
+
+    <!-- Sidebar Drawer Backdrop -->
+    <div id="drawerBackdrop" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; z-index: 1000; transition: opacity 0.3s;"></div>
+
+    <!-- Sidebar Drawer Panel -->
+    <div id="sidebarDrawer" style="position: absolute; top: 0; left: -280px; width: 280px; height: 100%; background: #0b0e12; border-right: 1px solid var(--glass-border); z-index: 1001; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); padding: 48px 20px 20px 20px; display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 14px;">
+        <div>
+          <div style="font-weight: 800; font-size: 18px; color: #fff;">IPO Genius</div>
+          <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-top: 2px;">Menu Terminal</div>
+        </div>
+        <button id="closeDrawerBtn" style="background: transparent; border: none; padding: 4px; color: var(--text-muted); cursor: pointer; display: flex;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      
+      <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;" id="drawerMenuItems">
+        <a class="drawer-item" data-view="home" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-main); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600; background: rgba(255,255,255,0.02);"><span class="mono" style="font-size:11px; color: var(--primary);">01</span> IPO Scanner</a>
+        <a class="drawer-item" data-view="gmp" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">02</span> GMP Tracker</a>
+        <a class="drawer-item" data-view="sub" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">03</span> Subscription</a>
+        <a class="drawer-item" data-view="allot" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">04</span> Allotment Calc</a>
+        <a class="drawer-item" data-view="val" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">05</span> Valuation</a>
+        <a class="drawer-item" data-view="sim" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">06</span> Listing Simulator</a>
+        <a class="drawer-item" data-view="risk" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">07</span> Risk & Signal</a>
+        <a class="drawer-item" data-view="history" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">08</span> IPO History</a>
+        <a class="drawer-item" data-view="portfolio" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">09</span> My Portfolio</a>
+        <a class="drawer-item" data-view="research" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--text-muted); text-decoration: none; cursor: pointer; font-size: 14.5px; font-weight: 600;"><span class="mono" style="font-size:11px; color: var(--primary);">10</span> Stock Research</a>
+      </div>
+    </div>
+    
+    <!-- Phone status bar emulator -->
+    <div class="phone-header">
+      <div id="phoneTime">22:42</div>
+      <div class="right-icons">
+        <!-- Signal SVG -->
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/></svg>
+        <!-- Wifi SVG -->
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 14 0M1.5 9.5a15 15 0 0 1 21 0"/></svg>
+        <!-- Battery SVG -->
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="7" width="16" height="10" rx="2" ry="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+      </div>
+    </div>
+
+    <!-- Main Screen View Controller -->
+    <div class="app-screen">
+      <div class="app-content" id="appContent">
+        
+        <!-- PAGE 1: HOME VIEW -->
+        <div id="view-home" class="page-view active">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+            <div style="display: flex; align-items: flex-start; gap: 10px;">
+              <button id="menuBtn" style="background: transparent; border: none; padding: 4px; color: var(--text-main); cursor: pointer; display: flex; align-items: center; margin-top: 6px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+              </button>
+              <div>
+                <h1 class="app-title" style="display: flex; align-items: center; gap: 8px; margin: 0;">
+                  IPO Genius
+                  <button id="refreshDataBtn" style="background: transparent; border: none; padding: 4px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; border-radius: 50%; transition: color 0.2s;">
+                    <svg id="refreshIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition: transform 0.8s ease-in-out;"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                  </button>
+                </h1>
+                <div class="sub-heading">Invest with 30-Second Decisive Insights</div>
+              </div>
+            </div>
+            <div id="userBadge" style="width: 32px; height: 32px; border-radius: 50%; background: rgba(99, 102, 241, 0.2); border: 1px solid var(--primary); display: flex; justify-content: center; align-items: center; font-size: 13px; font-weight: 700; color: var(--primary); cursor: pointer;">
+              G
+            </div>
+          </div>
+
+          <!-- Search -->
+          <div class="search-bar">
+            <!-- Search Icon -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="searchInput" placeholder="Search by name or symbol...">
+          </div>
+
+          <!-- Filter tabs -->
+          <div class="filter-tabs">
+            <button class="filter-btn active" data-filter="all">All IPOs</button>
+            <button class="filter-btn" data-filter="open">Open</button>
+            <button class="filter-btn" data-filter="upcoming">Upcoming</button>
+            <button class="filter-btn" data-filter="closed">Closed</button>
+          </div>
+
+          <!-- List Card -->
+          <div class="glass-card">
+            <h3 style="font-size: 16px; margin-bottom: 14px;">Available Public Offerings</h3>
+            <div id="iposListContainer">
+              <!-- Skeletons go here during load, then rows -->
+              <div class="ipo-row">
+                <div class="skeleton" style="width: 40px; height: 40px; border-radius: 10px;"></div>
+                <div class="ipo-info" style="margin-left: 12px;">
+                  <div class="skeleton" style="width: 60%; height: 14px; margin-bottom: 6px;"></div>
+                  <div class="skeleton" style="width: 30%; height: 10px;"></div>
+                </div>
+                <div class="skeleton" style="width: 60px; height: 20px; border-radius: 8px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 2: DETAIL VIEW -->
+        <div id="view-detail" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button id="backToHomeBtn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <!-- Left Arrow Icon -->
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title" id="detailIpoName">IPO Details</h1>
+          </div>
+
+          <!-- Header summary card -->
+          <div class="glass-card" style="display: flex; justify-content: space-between; align-items: center; padding: 20px;">
+            <div style="display: flex; align-items: center;">
+              <div class="ipo-logo-fallback" id="detailLogo" style="width: 50px; height: 50px; font-size: 20px; border-radius: 14px;">G</div>
+              <div>
+                <h2 id="detailIpoTitle" style="font-size: 18px; margin-bottom: 4px;">Company Name</h2>
+                <div id="detailIpoSymbol" class="badge" style="background: rgba(255,255,255,0.05); color: var(--text-muted); padding: 2px 6px;">SYMBOL</div>
+              </div>
+            </div>
+            <button id="watchlistToggleBtn" style="background: transparent; border: none; cursor: pointer; color: var(--text-muted); display: flex;">
+              <!-- Heart/Bookmark SVG -->
+              <svg id="watchlistHeartIcon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            </button>
+          </div>
+
+          <!-- Score Gauge Widget -->
+          <div class="glass-card" style="text-align: center;">
+            <h3 style="font-size: 14px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Genius Risk Score</h3>
+            
+            <div class="gauge-container">
+              <svg class="gauge-svg" viewBox="0 0 160 160">
+                <circle class="gauge-bg" cx="80" cy="80" r="70"></circle>
+                <circle class="gauge-fill" id="detailScoreFill" cx="80" cy="80" r="70"></circle>
+              </svg>
+              <div class="gauge-label">
+                <div class="gauge-score" id="detailScoreVal">0</div>
+                <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Rating</div>
+              </div>
+            </div>
+
+            <div id="detailRecBadge" class="recommendation-badge rec-neutral">WATCH</div>
+          </div>
+
+          <!-- Stats Grid -->
+          <div class="glass-card">
+            <h3 style="font-size: 15px; margin-bottom: 12px;">Issue Metrics</h3>
+            <div class="metric-grid">
+              <div class="metric-item">
+                <div class="metric-title">Price Band</div>
+                <div class="metric-value" id="detailPriceRange">₹0 - 0</div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-title">Lot Size</div>
+                <div class="metric-value" id="detailLotSize">0 Shares</div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-title">Issue Size</div>
+                <div class="metric-value" id="detailIssueSize">₹0 Cr</div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-title">Retail GMP</div>
+                <div class="metric-value" id="detailGmp" style="color: var(--amber);">₹0</div>
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; font-size: 12px; color: var(--text-muted);">
+              <div>Open: <strong id="detailOpenDate" style="color:#fff;">—</strong></div>
+              <div>Close: <strong id="detailCloseDate" style="color:#fff;">—</strong></div>
+            </div>
+          </div>
+
+          <!-- Subscription -->
+          <div class="glass-card">
+            <h3 style="font-size: 15px; margin-bottom: 12px;">Subscription Multiples</h3>
+            <div class="metric-grid" style="margin-top: 0;">
+              <div class="metric-item">
+                <div class="metric-title">Retail Sub</div>
+                <div class="metric-value" id="detailSubRetail">0.00x</div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-title">Overall Sub</div>
+                <div class="metric-value" id="detailSubTotal">0.00x</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Analysis Card Accordion -->
+          <div class="glass-card">
+            <h3 style="font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+              <!-- Sparkle Icon -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              AI Decision Analysis
+            </h3>
+            
+            <div style="font-size: 13px; line-height: 1.65; color: #cfd5db; margin-bottom: 14px;" id="detailAiOverview">
+              Overview Loading...
+            </div>
+            
+            <div style="margin-bottom: 12px;">
+              <div style="font-size: 12px; color: var(--green); font-weight: 700; margin-bottom: 6px; text-transform: uppercase;">Strengths</div>
+              <ul id="detailAiStrengths" style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #cfd5db; line-height: 1.7;"></ul>
+            </div>
+
+            <div>
+              <div style="font-size: 12px; color: var(--red); font-weight: 700; margin-bottom: 6px; text-transform: uppercase;">Risks & Concerns</div>
+              <ul id="detailAiRisks" style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #cfd5db; line-height: 1.7;"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 3: WATCHLIST VIEW -->
+        <div id="view-watchlist" class="page-view">
+          <h1 class="app-title">Your Watchlist</h1>
+          <div class="sub-heading">Track your bookmarked opportunities</div>
+
+          <div class="glass-card">
+            <div id="watchlistContainer">
+              <p class="muted" style="text-align: center; color: var(--text-muted); font-size: 14px; padding: 20px 0;">
+                No items saved to watchlist. Sign in or double tap to bookmark items.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 4: PROFILE / AUTH VIEW -->
+        <div id="view-profile" class="page-view">
+          <h1 class="app-title">Account Profile</h1>
+          <div class="sub-heading">Settings and JWT authentication</div>
+
+          <!-- Unauthenticated form card -->
+          <div id="authFormCard" class="glass-card">
+            <h3 id="authTitle" style="font-size: 16px; margin-bottom: 14px;">Sign In to IPO Genius</h3>
+            
+            <div class="form-group" id="regNameGroup" style="display: none;">
+              <label for="authName">Full Name</label>
+              <input type="text" id="authName" placeholder="Enter your name">
+            </div>
+
+            <div class="form-group">
+              <label for="authEmail">Email Address</label>
+              <input type="email" id="authEmail" placeholder="Enter email (e.g. demo@ipogenius.com)">
+            </div>
+
+            <div class="form-group">
+              <label for="authPassword">Password</label>
+              <input type="password" id="authPassword" placeholder="Enter password (e.g. password123)">
+            </div>
+
+            <button class="btn" id="authSubmitBtn">Sign In</button>
+            <button class="btn btn-secondary" id="authToggleBtn">Create an account</button>
+          </div>
+
+          <!-- Authenticated status card -->
+          <div id="profileStatusCard" class="glass-card" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 18px;">
+              <div style="width: 50px; height: 50px; border-radius: 50%; background: var(--primary); display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: 700; color: #fff;" id="profileAvatar">
+                G
+              </div>
+              <div>
+                <h3 id="profileName" style="font-size: 17px; margin-bottom: 4px;">User Name</h3>
+                <div id="profileEmail" style="font-size: 13px; color: var(--text-muted);">email@example.com</div>
+              </div>
+            </div>
+            
+            <div style="border-top: 1px solid rgba(255,255,255,0.04); padding-top: 14px;">
+              <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">
+                <span>Session Status</span><span style="color: var(--green); font-weight: 700;">Verified (JWT Active)</span>
+              </div>
+            </div>
+
+            <button class="btn btn-secondary" id="logoutBtn" style="margin-top: 12px; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: var(--red);">Log Out</button>
+          </div>
+
+          <!-- Extra Settings panel -->
+          <div class="glass-card">
+            <h3 style="font-size: 15px; margin-bottom: 12px;">App Configurations</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px;">
+              <span>Theme Mode</span>
+              <span class="badge" style="background: rgba(99,102,241,0.15); color: var(--primary);">DARK (PREMIUM)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 5: GMP TRACKER VIEW -->
+        <div id="view-gmp" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">GMP Trends</h1>
+          </div>
+          
+          <div class="glass-card">
+            <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Select Company</label>
+            <select id="gmpTrackerSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;"></select>
+          </div>
+
+          <div class="glass-card" style="text-align: center;">
+            <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Current GMP Premium</div>
+            <div id="gmpTrackerCurrent" class="gauge-score" style="color: var(--amber); margin-bottom: 14px;">₹0</div>
+            
+            <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-top: 1px solid rgba(255,255,255,0.04); padding-top: 12px;">
+              <span>Expected Listing Price</span>
+              <strong id="gmpTrackerEst" style="color:#fff;">₹0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 6: SUBSCRIPTION VIEW -->
+        <div id="view-sub" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">Subscriptions</h1>
+          </div>
+
+          <div class="glass-card">
+            <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Select Company</label>
+            <select id="subTrackerSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;"></select>
+          </div>
+
+          <div id="subTrackerBreakdown">
+            <!-- Dynamic breakdowns with progress bars -->
+          </div>
+        </div>
+
+        <!-- PAGE 7: ALLOTMENT CALC VIEW -->
+        <div id="view-allot" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">Allotment Calc</h1>
+          </div>
+
+          <div class="glass-card">
+            <div class="form-group">
+              <label>Select IPO</label>
+              <select id="allotCalcSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px; margin-bottom: 12px;"></select>
+            </div>
+            <div class="form-group">
+              <label>Retail Subscription (Multiple, e.g. 5.4)</label>
+              <input type="number" id="allotCalcSub" step="0.1" value="2.5" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;">
+            </div>
+            <div class="form-group">
+              <label>Lots Applied (your bid quantity)</label>
+              <input type="number" id="allotCalcLots" value="1" min="1" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;">
+            </div>
+            <button class="btn" id="runAllotCalcBtn" style="margin-top: 8px;">Calculate Probability</button>
+          </div>
+
+          <div class="glass-card" id="allotCalcResult" style="display: none; text-align: center;">
+            <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Allotment Probability</div>
+            <div id="allotCalcPercent" class="gauge-score" style="color: var(--green); margin-bottom: 12px;">0%</div>
+            <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.05); overflow:hidden; margin: 10px 0;">
+              <div id="allotCalcProgressBar" style="height: 100%; background: var(--green); width: 0%; transition: width 0.4s;"></div>
+            </div>
+            <p id="allotCalcNote" style="font-size: 12.5px; color: var(--text-muted); margin-top: 14px; line-height:1.6; text-align: left;"></p>
+          </div>
+        </div>
+
+        <!-- PAGE 8: VALUATION VIEW -->
+        <div id="view-val" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">Valuation</h1>
+          </div>
+
+          <div class="glass-card">
+            <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Select Company</label>
+            <select id="valTrackerSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;"></select>
+          </div>
+
+          <div id="valTrackerStats">
+            <!-- Dynamic comparison grid -->
+          </div>
+        </div>
+
+        <!-- PAGE 9: LISTING SIMULATOR VIEW -->
+        <div id="view-sim" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">Listing Sim</h1>
+          </div>
+
+          <div class="glass-card">
+            <div class="form-group">
+              <label>Select IPO</label>
+              <select id="simTrackerSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px; margin-bottom: 12px;"></select>
+            </div>
+            <div class="form-group">
+              <label>Simulated Premium Gain % (e.g. 20 for +20%)</label>
+              <input type="number" id="simTrackerPrice" value="20" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;">
+            </div>
+            <div class="form-group">
+              <label>Lots Applied</label>
+              <input type="number" id="simTrackerLots" value="1" min="1" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;">
+            </div>
+            <button class="btn" id="runSimBtn">Simulate Gains</button>
+          </div>
+
+          <div class="glass-card" id="simResultCard" style="display: none;">
+            <h4 style="font-size: 14px; margin-bottom: 12px;">Simulation Scenarios</h4>
+            <div style="display: flex; flex-direction: column; gap: 10px;" id="simScenariosList"></div>
+          </div>
+        </div>
+
+        <!-- PAGE 10: RISK & SIGNAL VIEW -->
+        <div id="view-risk" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">Risk & Signal</h1>
+          </div>
+
+          <div class="glass-card">
+            <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Select Company</label>
+            <select id="riskTrackerSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;"></select>
+          </div>
+
+          <div id="riskTrackerFactors">
+            <!-- Dynamic risk factors -->
+          </div>
+        </div>
+
+        <!-- PAGE 11: IPO HISTORY VIEW -->
+        <div id="view-history" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">IPO History</h1>
+          </div>
+
+          <div class="glass-card" style="padding: 14px 6px;">
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+                <thead>
+                  <tr style="border-bottom: 1px solid var(--glass-border); text-align: left; color: var(--text-muted);">
+                    <th style="padding: 10px;">Company</th>
+                    <th style="padding: 10px;">Issue</th>
+                    <th style="padding: 10px;">List</th>
+                    <th style="padding: 10px;">Gain</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTrackerBody">
+                  <!-- Past IPO lists -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 12: PORTFOLIO VIEW -->
+        <div id="view-portfolio" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">My Portfolio</h1>
+          </div>
+
+          <div class="glass-card">
+            <h4 style="font-size: 14px; margin-bottom: 12px;">Track New Bid</h4>
+            <div class="form-group">
+              <label>Company Name</label>
+              <input type="text" id="portfolioAddName" placeholder="e.g. Sunshine Pictures" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+              <div>
+                <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:6px;">Lots Bid</label>
+                <input type="number" id="portfolioAddLots" value="1" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.04); color:#fff;">
+              </div>
+              <div>
+                <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:6px;">Amount (₹)</label>
+                <input type="number" id="portfolioAddAmount" placeholder="14000" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.04); color:#fff;">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select id="portfolioAddStatus" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px; margin-bottom:12px;">
+                <option value="Applied">Applied (Awaiting)</option>
+                <option value="Allotted">Allotted (Success)</option>
+                <option value="Not Allotted">Not Allotted (Refunded)</option>
+              </select>
+            </div>
+            <button class="btn" id="portfolioAddBtn">Add to Portfolio</button>
+          </div>
+
+          <div class="glass-card" style="padding: 12px 0;">
+            <h4 style="font-size: 14px; padding: 0 16px; margin-bottom: 12px;">Applied Records</h4>
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+                <thead>
+                  <tr style="border-bottom: 1px solid var(--glass-border); text-align: left; color: var(--text-muted);">
+                    <th style="padding: 10px;">IPO</th>
+                    <th style="padding: 10px;">Lots</th>
+                    <th style="padding: 10px;">Value</th>
+                    <th style="padding: 10px;">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="portfolioTrackerBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 13: STOCK RESEARCH VIEW -->
+        <div id="view-research" class="page-view">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+            <button class="back-home-btn" style="background: transparent; border: none; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <h1 class="app-title">AI Research</h1>
+          </div>
+
+          <div class="glass-card">
+            <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Select Company</label>
+            <select id="researchTrackerSelect" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color:#fff; font-size: 14px;"></select>
+          </div>
+
+          <div id="researchTrackerCard">
+            <!-- AI report results -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer navigation drawer/tabs -->
+      <div class="bottom-nav">
+        <a class="nav-tab active" data-page="home">
+          <!-- Home Icon -->
+          <svg viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Home
+        </a>
+        <a class="nav-tab" data-page="watchlist">
+          <!-- Bookmark Icon -->
+          <svg viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+          Watchlist
+        </a>
+        <a class="nav-tab" data-page="profile">
+          <!-- Profile Icon -->
+          <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Profile
+        </a>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Javascript Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

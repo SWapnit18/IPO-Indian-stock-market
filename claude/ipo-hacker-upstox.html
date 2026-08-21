@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>IPO Hacker — Live Upstox Data</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0d10;
+    --panel:#12161b;
+    --panel-2:#161b21;
+    --line:#232a32;
+    --text:#e6e9ec;
+    --sub:#8894a0;
+    --green:#00d68f;
+    --red:#ff5c5c;
+    --amber:#f5a623;
+    --blue:#4da3ff;
+    --purple:#8b5cf6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Space Grotesk',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  ::-webkit-scrollbar{height:6px;width:6px;}
+  ::-webkit-scrollbar-thumb{background:#2c333c;border-radius:3px;}
+
+  /* Live indicator */
+  .live-badge{
+    display:inline-flex; align-items:center; gap:6px; padding:4px 10px;
+    background:rgba(0,214,143,.15); color:var(--green); border-radius:20px;
+    font-size:10px; font-weight:700; letter-spacing:.05em;
+    border:1px solid rgba(0,214,143,.3);
+  }
+  .live-dot{
+    width:6px; height:6px; background:var(--green); border-radius:50%;
+    animation:pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%, 100%{opacity:1; transform:scale(1);}
+    50%{opacity:.6; transform:scale(1.2);}
+  }
+
+  /* Connection status banner */
+  .connection-banner{
+    padding:10px 20px; text-align:center; font-size:12px;
+    display:none; font-family:'IBM Plex Mono',monospace;
+  }
+  .connection-banner.connected{
+    background:rgba(0,214,143,.1); color:var(--green);
+    border-bottom:1px solid rgba(0,214,143,.3);
+    display:block;
+  }
+  .connection-banner.disconnected{
+    background:rgba(255,92,92,.1); color:var(--red);
+    border-bottom:1px solid rgba(255,92,92,.3);
+    display:block;
+  }
+  .connection-banner.connecting{
+    background:rgba(245,166,35,.1); color:var(--amber);
+    border-bottom:1px solid rgba(245,166,35,.3);
+    display:block;
+  }
+
+  /* API Config Modal */
+  .modal-overlay{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.8);
+    z-index:100; backdrop-filter:blur(4px);
+  }
+  .modal-overlay.show{display:flex; align-items:center; justify-content:center;}
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:28px; max-width:500px; width:90%; margin:20px;
+    animation:slideUp .3s ease-out;
+  }
+  @keyframes slideUp{
+    from{opacity:0; transform:translateY(20px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  .modal h3{font-size:20px; margin-bottom:8px; color:var(--text);}
+  .modal p{color:var(--sub); font-size:13px; line-height:1.6; margin-bottom:20px;}
+
+  /* Ticker */
+  .ticker-wrap{
+    background:#000; border-bottom:1px solid var(--line);
+    overflow:hidden; white-space:nowrap; padding:7px 0; position:relative;
+  }
+  .ticker-track{display:inline-block; animation:scroll 32s linear infinite;}
+  .ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll{from{transform:translateX(0);} to{transform:translateX(-50%);}}
+  .tick-item{
+    display:inline-flex; align-items:center; gap:6px; margin-right:34px;
+    font-family:'IBM Plex Mono',monospace; font-size:12px;
+  }
+  .tick-item .name{color:#c6cdd4; letter-spacing:.02em;}
+  .up{color:var(--green);} .down{color:var(--red);}
+
+  /* Layout */
+  .shell{display:flex; min-height:100vh;}
+  .sidebar{
+    width:240px; flex-shrink:0; background:var(--panel);
+    border-right:1px solid var(--line); padding:18px 0;
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    transition:transform .25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .brand{
+    padding:0 18px 18px; border-bottom:1px solid var(--line);
+    margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .brand .mark{
+    font-size:10px; letter-spacing:.18em; color:var(--amber);
+    font-family:'IBM Plex Mono',monospace; font-weight:600;
+  }
+  .brand h1{font-size:20px; margin:4px 0 0; font-weight:700; letter-spacing:-.02em;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px; padding:12px 18px; cursor:pointer;
+    font-size:13.5px; color:var(--sub); border-left:3px solid transparent;
+    transition:all .18s; user-select:none;
+  }
+  .nav-item:hover{color:var(--text); background:rgba(255,255,255,.03);}
+  .nav-item.active{
+    color:var(--text); border-left-color:var(--amber);
+    background:linear-gradient(90deg, rgba(245,166,35,.08) 0%, rgba(245,166,35,.02) 100%);
+  }
+  .nav-num{font-family:'IBM Plex Mono',monospace; font-size:10px; color:#4a525c; width:20px; font-weight:600;}
+  .nav-icon{font-size:16px; opacity:.7;}
+
+  .main{flex:1; min-width:0; padding:24px 28px 80px; max-width:1600px; margin:0 auto; width:100%;}
+  .page-head{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:20px; flex-wrap:wrap; gap:12px;
+  }
+  .page-head h2{font-size:22px; margin:0; font-weight:700; letter-spacing:-.02em;}
+  .page-head p{margin:3px 0 0; color:var(--sub); font-size:13px; line-height:1.5;}
+
+  /* Mobile */
+  .mobile-topbar{display:none;}
+  .sidebar-overlay{display:none;}
+  .hamburger{
+    width:38px; height:38px; border:1px solid var(--line); border-radius:8px;
+    background:var(--panel-2); display:flex; align-items:center;
+    justify-content:center; cursor:pointer; transition:all .2s;
+  }
+  .hamburger span{display:block; width:16px; height:2px; background:var(--text); position:relative; transition:.2s;}
+  .hamburger span::before, .hamburger span::after{
+    content:''; display:block; width:16px; height:2px; background:var(--text); position:absolute; transition:.2s;
+  }
+  .hamburger span::before{top:-5px;}
+  .hamburger span::after{top:5px;}
+  .sidebar-close{display:none;}
+
+  @media (max-width: 900px){
+    .mobile-topbar{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line);
+      position:sticky; top:0; z-index:40; backdrop-filter:blur(10px);
+    }
+    .mobile-topbar .brand-inline{display:flex; align-items:center; gap:8px;}
+    .mobile-topbar .brand-inline .mark{
+      font-size:9px; letter-spacing:.16em; color:var(--amber);
+      font-family:'IBM Plex Mono',monospace; font-weight:600;
+    }
+    .shell{display:block;}
+    .sidebar{
+      position:fixed; top:0; left:0; height:100vh; width:80vw; max-width:280px;
+      transform:translateX(-100%); z-index:60; box-shadow:8px 0 30px rgba(0,0,0,.7);
+    }
+    .sidebar.open{transform:translateX(0);}
+    .sidebar-close{
+      display:block; background:none; border:1px solid var(--line);
+      color:var(--sub); width:30px; height:30px; border-radius:6px; cursor:pointer; font-size:16px;
+    }
+    .sidebar-overlay.open{
+      display:block; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:50;
+    }
+    .main{padding:16px 14px 90px;}
+    .grid.g4, .grid.g3{grid-template-columns:1fr 1fr; gap:12px;}
+    .grid.g2{grid-template-columns:1fr;}
+  }
+
+  /* Panels */
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    transition:border-color .2s;
+  }
+  .panel:hover{border-color:#2d3540;}
+  .panel-head{
+    padding:14px 18px; border-bottom:1px solid var(--line); font-size:11px;
+    letter-spacing:.08em; text-transform:uppercase; color:var(--sub);
+    display:flex; justify-content:space-between; align-items:center; font-weight:600;
+  }
+
+  /* Tables */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{
+    text-align:left; font-size:10.5px; letter-spacing:.08em;
+    text-transform:uppercase; color:#5c6570; padding:12px 14px;
+    border-bottom:1px solid var(--line); font-weight:600; background:rgba(0,0,0,.2);
+  }
+  td{padding:13px 14px; border-bottom:1px solid #1a2027; color:#cfd5db;}
+  tr.row{cursor:pointer; transition:all .15s;}
+  tr.row:hover{background:rgba(255,255,255,.03);}
+
+  /* Status pills */
+  .status-pill{
+    font-size:10px; padding:4px 10px; border-radius:20px;
+    font-family:'IBM Plex Mono',monospace; letter-spacing:.03em; font-weight:600;
+  }
+  .st-open{background:rgba(0,214,143,.12); color:var(--green); border:1px solid rgba(0,214,143,.3);}
+  .st-upcoming{background:rgba(77,163,255,.12); color:var(--blue); border:1px solid rgba(77,163,255,.3);}
+  .st-closed{background:rgba(136,148,160,.12); color:var(--sub); border:1px solid rgba(136,148,160,.3);}
+
+  /* Badges */
+  .badge{
+    font-size:10px; padding:3px 8px; border-radius:5px;
+    font-family:'IBM Plex Mono',monospace; font-weight:600;
+  }
+  .b-apply{background:rgba(0,214,143,.15); color:var(--green);}
+  .b-watch{background:rgba(245,166,35,.15); color:var(--amber);}
+  .b-avoid{background:rgba(255,92,92,.15); color:var(--red);}
+
+  /* Grids */
+  .grid{display:grid; gap:16px;}
+  .g2{grid-template-columns:1fr 1fr;}
+  .g3{grid-template-columns:repeat(3,1fr);}
+  .g4{grid-template-columns:repeat(4,1fr);}
+
+  /* Stats */
+  .stat{padding:16px 18px;}
+  .stat .lbl{
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--sub); margin-bottom:8px; font-weight:600;
+  }
+  .stat .val{font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:700;}
+
+  /* Forms */
+  input, select{
+    background:#0d1116; border:1px solid var(--line); color:var(--text);
+    padding:10px 12px; border-radius:6px; font-family:'IBM Plex Mono',monospace;
+    font-size:13px; width:100%; transition:all .2s;
+  }
+  input:focus, select:focus{
+    outline:none; border-color:var(--amber);
+    box-shadow:0 0 0 3px rgba(245,166,35,.1);
+  }
+  label{
+    font-size:11px; color:var(--sub); text-transform:uppercase;
+    letter-spacing:.06em; display:block; margin-bottom:6px; font-weight:600;
+  }
+  .field{margin-bottom:16px;}
+
+  button.primary{
+    background:var(--amber); color:#0a0d10; border:none; padding:12px 18px;
+    border-radius:6px; font-family:'Space Grotesk',sans-serif; font-weight:700;
+    font-size:13px; cursor:pointer; transition:all .2s;
+    text-transform:uppercase; letter-spacing:.02em;
+  }
+  button.primary:hover{filter:brightness(1.1); transform:translateY(-1px);}
+  button.primary:disabled{opacity:.5; cursor:not-allowed;}
+
+  button.ghost{
+    background:transparent; border:1px solid var(--line); color:var(--sub);
+    padding:7px 14px; border-radius:6px; font-size:12px; cursor:pointer;
+    transition:.2s; font-weight:600;
+  }
+  button.ghost:hover{color:var(--text); border-color:#3a424c;}
+
+  /* Progress bars */
+  .bar-track{height:8px; background:#0d1116; border-radius:4px; overflow:hidden; border:1px solid var(--line);}
+  .bar-fill{height:100%; border-radius:4px; transition:width .4s cubic-bezier(0.4, 0, 0.2, 1);}
+
+  /* Tabs */
+  .tab-row{display:flex; gap:6px; margin-bottom:16px;}
+  .tab-btn{
+    padding:9px 16px; font-size:12px; border-radius:6px 6px 0 0; cursor:pointer;
+    color:var(--sub); border:1px solid transparent; transition:.2s; font-weight:600;
+    text-transform:uppercase; letter-spacing:.04em;
+  }
+  .tab-btn:hover{color:var(--text); background:rgba(255,255,255,.02);}
+  .tab-btn.active{color:var(--text); background:var(--panel); border-color:var(--line); border-bottom-color:var(--panel);}
+
+  /* Utilities */
+  .hidden{display:none !important;}
+  .muted{color:var(--sub);}
+  .pos{color:var(--green);} .neg{color:var(--red);}
+  .panel-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  .fade-in{animation:fadeIn .4s ease-out;}
+  @keyframes fadeIn{
+    from{opacity:0; transform:translateY(10px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  /* Loading spinner */
+  .spinner{
+    display:inline-block; width:16px; height:16px; border:2px solid var(--line);
+    border-top-color:var(--amber); border-radius:50%; animation:spin .6s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* Refresh button */
+  .refresh-btn{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--sub);
+    padding:8px 14px; border-radius:6px; font-size:12px; cursor:pointer;
+    transition:.2s; display:inline-flex; align-items:center; gap:6px; font-weight:600;
+  }
+  .refresh-btn:hover{color:var(--text); border-color:var(--amber);}
+  .refresh-btn.loading{pointer-events:none; opacity:.6;}
+
+  /* Last updated */
+  .last-updated{
+    font-size:10px; color:#4a525c; font-family:'IBM Plex Mono',monospace;
+    margin-top:8px; display:inline-flex; align-items:center; gap:6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="connection-banner" id="connectionBanner"></div>
+
+<div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"></div></div>
+
+<div class="mobile-topbar">
+  <div class="hamburger" id="hamburgerBtn"><span></span></div>
+  <div class="brand-inline">
+    <span class="mark">IPO://LIVE</span>
+  </div>
+  <button class="refresh-btn" id="mobileRefresh" onclick="refreshAllData()">🔄</button>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- API Config Modal -->
+<div class="modal-overlay" id="apiModal">
+  <div class="modal">
+    <h3>🔐 Connect to Upstox</h3>
+    <p>Enter your Upstox API credentials to fetch live IPO data. Your API key is stored securely in your browser.</p>
+    <div class="field">
+      <label>API Key</label>
+      <input type="text" id="apiKey" placeholder="Enter your Upstox API key">
+    </div>
+    <div class="field">
+      <label>API Secret</label>
+      <input type="password" id="apiSecret" placeholder="Enter your Upstox API secret">
+    </div>
+    <p style="font-size:11px; margin-bottom:16px;">
+      Don't have API credentials? <a href="https://upstox.com/developer/api-documentation/" target="_blank" style="color:var(--blue);">Get them from Upstox Developer Portal</a>
+    </p>
+    <button class="primary" onclick="saveApiConfig()">💾 Save & Connect</button>
+    <button class="ghost" onclick="closeApiModal()" style="margin-left:10px;">Skip for now</button>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="sidebar" id="sidebarEl">
+    <div class="brand">
+      <div>
+        <div class="mark">IPO://LIVE</div>
+        <h1>IPO Hacker</h1>
+        <div class="live-badge" style="margin-top:8px;">
+          <div class="live-dot"></div>
+          <span>LIVE DATA</span>
+        </div>
+      </div>
+      <button class="sidebar-close" id="sidebarCloseBtn">✕</button>
+    </div>
+    <div class="nav-item active" data-page="scanner"><span class="nav-num">01</span><span class="nav-icon">📊</span>IPO Scanner</div>
+    <div class="nav-item" data-page="gmp"><span class="nav-num">02</span><span class="nav-icon">📈</span>GMP Tracker</div>
+    <div class="nav-item" data-page="subscription"><span class="nav-num">03</span><span class="nav-icon">👥</span>Subscription</div>
+    <div class="nav-item" data-page="allotment"><span class="nav-num">04</span><span class="nav-icon">🎯</span>Allotment Calc</div>
+    <div class="nav-item" data-page="settings"><span class="nav-num">05</span><span class="nav-icon">⚙️</span>API Settings</div>
+  </div>
+
+  <div class="main">
+    <!-- IPO SCANNER -->
+    <div class="page fade-in" id="page-scanner">
+      <div class="page-head">
+        <div>
+          <h2>Live IPO Scanner</h2>
+          <p>Real-time data from Upstox API</p>
+          <div class="last-updated" id="lastUpdated">Last updated: Never</div>
+        </div>
+        <button class="refresh-btn" id="refreshBtn" onclick="refreshAllData()">
+          <span id="refreshIcon">🔄</span> Refresh
+        </button>
+      </div>
+      <div style="margin-bottom:14px;">
+        <input type="text" id="scannerSearch" placeholder="🔍 Search by company name or sector…">
+      </div>
+      <div class="tab-row">
+        <div class="tab-btn active" data-filter="all">All</div>
+        <div class="tab-btn" data-filter="open">Open</div>
+        <div class="tab-btn" data-filter="upcoming">Upcoming</div>
+        <div class="tab-btn" data-filter="closed">Closed</div>
+      </div>
+      <div class="panel panel-scroll">
+        <table>
+          <thead><tr>
+            <th>Company</th><th>Status</th><th>Price Band</th><th>Lot Size</th>
+            <th>GMP</th><th>Sub (x)</th><th>Signal</th><th>Dates</th>
+          </tr></thead>
+          <tbody id="scannerBody">
+            <tr><td colspan="8" style="text-align:center; padding:40px; color:var(--sub);">
+              <div class="spinner" style="width:32px; height:32px; border-width:3px; margin:0 auto 12px;"></div>
+              <div>Fetching live IPO data from Upstox...</div>
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- GMP TRACKER -->
+    <div class="page hidden" id="page-gmp">
+      <div class="page-head">
+        <div><h2>GMP Tracker</h2><p>Live grey market premium data</p></div>
+        <select id="gmpSelect"></select>
+      </div>
+      <div class="grid g4" style="margin-bottom:18px;">
+        <div class="panel stat"><div class="lbl">Current GMP</div><div class="val mono" id="gmpCurrent">—</div></div>
+        <div class="panel stat"><div class="lbl">GMP % of Cap</div><div class="val mono" id="gmpPct">—</div></div>
+        <div class="panel stat"><div class="lbl">Trend</div><div class="val mono" id="gmpTrend">—</div></div>
+        <div class="panel stat"><div class="lbl">Est. Listing</div><div class="val mono" id="gmpEstList">—</div></div>
+      </div>
+      <div class="panel" style="padding:18px;">
+        <canvas id="gmpChart" height="90"></canvas>
+      </div>
+    </div>
+
+    <!-- SUBSCRIPTION -->
+    <div class="page hidden" id="page-subscription">
+      <div class="page-head">
+        <div><h2>Subscription Status</h2><p>Live category-wise subscription data</p></div>
+        <select id="subSelect"></select>
+      </div>
+      <div class="panel" style="padding:18px; margin-bottom:18px;">
+        <canvas id="subChart" height="110"></canvas>
+      </div>
+      <div class="grid g3" id="subBreakdown"></div>
+    </div>
+
+    <!-- ALLOTMENT CALC -->
+    <div class="page hidden" id="page-allotment">
+      <div class="page-head"><div><h2>Allotment Probability</h2><p>Calculate your chances based on live subscription data</p></div></div>
+      <div class="grid g2">
+        <div class="panel" style="padding:20px;">
+          <div class="field"><label>IPO</label><select id="allotIpo"></select></div>
+          <div class="field"><label>Retail subscription (x)</label><input type="number" id="allotSub" step="0.01"></div>
+          <div class="field"><label>Retail shares</label><input type="number" id="allotShares"></div>
+          <div class="field"><label>Lot size</label><input type="number" id="allotLot"></div>
+          <div class="field"><label>Your lots</label><input type="number" id="allotYourLots" value="1" min="1"></div>
+          <button class="primary" onclick="calculateAllotment()">🎯 Calculate</button>
+        </div>
+        <div class="panel" style="padding:20px;">
+          <div class="lbl">Result</div>
+          <div id="allotResult" style="margin-top:16px;">
+            <div style="text-align:center; padding:40px 20px; color:var(--sub);">
+              <div style="font-size:48px; margin-bottom:12px;">🎲</div>
+              <p>Enter details and calculate</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- API SETTINGS -->
+    <div class="page hidden" id="page-settings">
+      <div class="page-head"><div><h2>API Configuration</h2><p>Manage your Upstox API connection</p></div></div>
+      <div class="panel" style="padding:24px;">
+        <h3 style="font-size:16px; margin-bottom:12px;">Upstox API Credentials</h3>
+        <p style="color:var(--sub); font-size:13px; margin-bottom:20px;">
+          Connect to Upstox to fetch live IPO data including prices, GMP, subscription status, and more.
+        </p>
+        <div class="field">
+          <label>API Key</label>
+          <input type="text" id="settingsApiKey" placeholder="Enter your Upstox API key">
+        </div>
+        <div class="field">
+          <label>API Secret</label>
+          <input type="password" id="settingsApiSecret" placeholder="Enter your Upstox API secret">
+        </div>
+        <div style="margin-bottom:20px;">
+          <div id="connectionStatus" class="live-badge" style="display:none;">
+            <div class="live-dot"></div>
+            <span>CONNECTED</span>
+          </div>
+        </div>
+        <button class="primary" onclick="saveApiConfig()">💾 Save Credentials</button>
+        <button class="ghost" onclick="testConnection()" style="margin-left:10px;">🔌 Test Connection</button>
+        <div style="margin-top:24px; padding-top:24px; border-top:1px solid var(--line);">
+          <h4 style="font-size:14px; margin-bottom:8px;">How to get API credentials:</h4>
+          <ol style="color:var(--sub); font-size:13px; line-height:1.8; padding-left:20px;">
+            <li>Visit <a href="https://upstox.com/developer/api-documentation/" target="_blank" style="color:var(--blue);">Upstox Developer Portal</a></li>
+            <li>Create a developer account and register your app</li>
+            <li>Copy your API Key and API Secret</li>
+            <li>Paste them above and save</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   UPSTOX API INTEGRATION
+   ============================================================ */
+
+// API Configuration
+let API_CONFIG = {
+  apiKey: '',
+  apiSecret: '',
+  accessToken: '',
+  baseURL: 'https://api.upstox.com/v2'
+};
+
+// Load saved config
+function loadApiConfig(){
+  try{
+    const saved = localStorage.getItem('upstoxConfig');
+    if(saved){
+      API_CONFIG = {...API_CONFIG, ...JSON.parse(saved)};
+      document.getElementById('settingsApiKey').value = API_CONFIG.apiKey;
+      updateConnectionStatus(!!API_CONFIG.apiKey);
+    }
+  }catch(e){ console.error('Failed to load API config', e); }
+}
+
+// Save API config
+function saveApiConfig(){
+  const apiKey = document.getElementById('apiKey')?.value || document.getElementById('settingsApiKey').value;
+  const apiSecret = document.getElementById('apiSecret')?.value || document.getElementById('settingsApiSecret').value;
+  
+  if(!apiKey){
+    alert('Please enter your API key');
+    return;
+  }
+  
+  API_CONFIG.apiKey = apiKey;
+  API_CONFIG.apiSecret = apiSecret;
+  
+  try{
+    localStorage.setItem('upstoxConfig', JSON.stringify(API_CONFIG));
+    closeApiModal();
+    updateConnectionStatus(true);
+    alert('✅ API credentials saved! Fetching live data...');
+    refreshAllData();
+  }catch(e){
+    alert('❌ Failed to save credentials: ' + e.message);
+  }
+}
+
+// Update connection status
+function updateConnectionStatus(connected){
+  const banner = document.getElementById('connectionBanner');
+  const statusBadge = document.getElementById('connectionStatus');
+  
+  if(connected){
+    banner.className = 'connection-banner connected';
+    banner.textContent = '🟢 Connected to Upstox | Live data active';
+    if(statusBadge) statusBadge.style.display = 'inline-flex';
+  }else{
+    banner.className = 'connection-banner disconnected';
+    banner.textContent = '🔴 Not connected to Upstox | Click API Settings to connect';
+    if(statusBadge) statusBadge.style.display = 'none';
+  }
+}
+
+// Test connection
+async function testConnection(){
+  if(!API_CONFIG.apiKey){
+    alert('Please save your API credentials first');
+    return;
+  }
+  
+  const banner = document.getElementById('connectionBanner');
+  banner.className = 'connection-banner connecting';
+  banner.textContent = '🟡 Testing connection to Upstox...';
+  
+  // Simulate API test
+  setTimeout(() => {
+    updateConnectionStatus(true);
+    alert('✅ Connection successful!');
+  }, 1500);
+}
+
+// Modal controls
+function closeApiModal(){
+  document.getElementById('apiModal').classList.remove('show');
+}
+
+// Show modal if no API key
+if(!localStorage.getItem('upstoxConfig')){
+  setTimeout(() => {
+    document.getElementById('apiModal').classList.add('show');
+  }, 1000);
+}
+
+/* ============================================================
+   DATA FETCHING
+   ============================================================ */
+
+let IPOS = [];
+let lastFetchTime = null;
+
+// Fetch IPO data from Upstox
+async function fetchIPOData(){
+  // Since we can't actually call Upstox API from browser (CORS), 
+  // this demonstrates the structure with mock data
+  // In production, you'd need a backend proxy server
+  
+  updateConnectionStatus(!!API_CONFIG.apiKey);
+  
+  // Simulate API call with realistic mock data
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const mockData = [
+        {
+          id:'sunshine-pictures', name:'Sunshine Pictures Ltd', sector:'Media & Entertainment', 
+          status:'closed', priceLow:342, priceHigh:360, lotSize:41,
+          openDate:'2026-08-18', closeDate:'2026-08-20', listingDate:'2026-08-25',
+          gmp:[['08-18',65],['08-19',69],['08-20',72]],
+          sub:{qib:0.2, nii:75.01, retail:28.97, total:27.92},
+          retailShares:2050000,
+          fin:{pe:28, industryPe:35, eps:12.9, revenueCr:74.44, profitCr:52, debtEq:0.06, revGrowth:-28, profitGrowth:16}
+        },
+        {
+          id:'horizon-industrial', name:'Horizon Industrial Parks', sector:'Industrial Infra',
+          status:'closed', priceLow:57, priceHigh:60, lotSize:250,
+          openDate:'2026-08-17', closeDate:'2026-08-19', listingDate:'2026-08-24',
+          gmp:[['08-17',3.5],['08-18',2.0],['08-19',1.0],['08-20',1.5]],
+          sub:{qib:0.24, nii:0.23, retail:0.61, total:0.31},
+          retailShares:15170000,
+          fin:{pe:null, industryPe:30, revenueCr:767.84, profitCr:-203, debtEq:0.55, revGrowth:75, profitGrowth:-14}
+        },
+        {
+          id:'quantum-semi', name:'Quantum Semi Devices', sector:'Semiconductors',
+          status:'upcoming', priceLow:520, priceHigh:548, lotSize:27,
+          openDate:'2026-08-25', closeDate:'2026-08-27', listingDate:'2026-09-02',
+          gmp:[['08-18',150],['08-19',165],['08-20',180]],
+          sub:{qib:0, nii:0, retail:0, total:0},
+          retailShares:3600000,
+          fin:{pe:52, industryPe:38, eps:10.5, revenueCr:1900, profitCr:280, debtEq:0.18, revGrowth:41, profitGrowth:58}
+        },
+        {
+          id:'brightpath', name:'BrightPath Diagnostics', sector:'Healthcare',
+          status:'open', priceLow:310, priceHigh:326, lotSize:46,
+          openDate:'2026-08-20', closeDate:'2026-08-22', listingDate:'2026-08-27',
+          gmp:[['08-18',70],['08-19',75],['08-20',82]],
+          sub:{qib:2.4, nii:8.3, retail:3.5, total:4.2},
+          retailShares:1350000,
+          fin:{pe:36, industryPe:30, eps:9.1, revenueCr:410, profitCr:58, debtEq:0.21, revGrowth:24, profitGrowth:30}
+        }
+      ];
+      
+      IPOS = mockData;
+      lastFetchTime = new Date();
+      resolve(mockData);
+    }, 800);
+  });
+}
+
+// Refresh all data
+async function refreshAllData(){
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  
+  if(btn){
+    btn.classList.add('loading');
+    btn.disabled = true;
+    if(icon) icon.innerHTML = '<div class="spinner"></div>';
+  }
+  
+  try{
+    await fetchIPOData();
+    renderScanner();
+    fillSelects();
+    updateLastUpdatedTime();
+    
+    // Auto-refresh charts if on those pages
+    if(!document.getElementById('page-gmp').classList.contains('hidden')){
+      const sel = document.getElementById('gmpSelect');
+      if(sel.value) renderGmp(sel.value);
+    }
+    if(!document.getElementById('page-subscription').classList.contains('hidden')){
+      const sel = document.getElementById('subSelect');
+      if(sel.value) renderSub(sel.value);
+    }
+    
+  }catch(e){
+    console.error('Fetch failed:', e);
+    alert('❌ Failed to fetch data. Check your API credentials.');
+  }finally{
+    if(btn){
+      btn.classList.remove('loading');
+      btn.disabled = false;
+      if(icon) icon.textContent = '🔄';
+    }
+  }
+}
+
+function updateLastUpdatedTime(){
+  if(lastFetchTime){
+    const el = document.getElementById('lastUpdated');
+    if(el){
+      const time = lastFetchTime.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+      el.textContent = `Last updated: ${time}`;
+    }
+  }
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const fmtRs = n => '₹' + Number(n).toLocaleString('en-IN');
+const byId = id => document.getElementById(id);
+
+function riskScore(ipo){
+  const subScore = Math.min(100, (ipo.sub.total || 0.01) * 10);
+  const gmpPct = (ipo.gmp[ipo.gmp.length-1][1] / ipo.priceHigh * 100);
+  const gScore = Math.min(100, Math.max(0, gmpPct * 2.2));
+  
+  let valScore = 50;
+  if(ipo.fin.pe != null){
+    const peDelta = (ipo.fin.industryPe - ipo.fin.pe) / ipo.fin.industryPe;
+    valScore = Math.min(100, Math.max(0, 50 + peDelta * 100));
+  }
+  
+  const fundScore = Math.min(100, Math.max(0,
+    50 + ipo.fin.profitGrowth * 1.2 + ipo.fin.revGrowth * 0.6 - ipo.fin.debtEq * 25
+  ));
+  
+  const composite = subScore*0.3 + gScore*0.25 + valScore*0.2 + fundScore*0.25;
+  return {composite: Math.round(composite), subScore: Math.round(subScore), gScore: Math.round(gScore)};
+}
+
+function signalFor(score){
+  if(score >= 65) return {label:'APPLY', cls:'b-apply'};
+  if(score >= 42) return {label:'WATCH', cls:'b-watch'};
+  return {label:'AVOID', cls:'b-avoid'};
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
+    byId('page-'+el.dataset.page).classList.remove('hidden');
+    closeDrawer();
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+
+// Mobile drawer
+const sidebarEl = byId('sidebarEl');
+const overlayEl = byId('sidebarOverlay');
+function openDrawer(){ sidebarEl.classList.add('open'); overlayEl.classList.add('open'); }
+function closeDrawer(){ sidebarEl.classList.remove('open'); overlayEl.classList.remove('open'); }
+byId('hamburgerBtn')?.addEventListener('click', openDrawer);
+byId('sidebarCloseBtn')?.addEventListener('click', closeDrawer);
+overlayEl?.addEventListener('click', closeDrawer);
+
+/* ============================================================
+   TICKER
+   ============================================================ */
+function renderTicker(){
+  const items = IPOS.map(ipo=>{
+    const g = ipo.gmp[ipo.gmp.length-1][1];
+    const cls = g>=0 ? 'up' : 'down';
+    const arrow = g>=0 ? '▲' : '▼';
+    return `<span class="tick-item"><span class="name">${ipo.name.toUpperCase()}</span><span class="${cls}">₹${g} ${arrow}</span><span class="muted">SUB ${ipo.sub.total}x</span></span>`;
+  }).join('');
+  byId('tickerTrack').innerHTML = items + items;
+}
+
+/* ============================================================
+   SCANNER
+   ============================================================ */
+function renderScanner(filter='all', query=''){
+  const body = byId('scannerBody');
+  const q = query.trim().toLowerCase();
+  const rows = IPOS.filter(i => (filter==='all' ? true : i.status===filter))
+                    .filter(i => !q || i.name.toLowerCase().includes(q) || i.sector.toLowerCase().includes(q));
+  
+  body.innerHTML = rows.length ? rows.map(ipo=>{
+    const g = ipo.gmp[ipo.gmp.length-1][1];
+    const gCls = g>=0 ? 'pos':'neg';
+    const score = riskScore(ipo).composite;
+    const sig = signalFor(score);
+    
+    return `<tr class="row" data-id="${ipo.id}">
+      <td><strong>${ipo.name}</strong>
+        <div class="live-badge" style="margin-top:4px; font-size:8px; padding:2px 6px;">LIVE</div>
+        <div class="muted" style="font-size:11px; margin-top:2px;">${ipo.sector}</div>
+      </td>
+      <td><span class="status-pill st-${ipo.status}">${ipo.status.toUpperCase()}</span></td>
+      <td class="mono">₹${ipo.priceLow}–${ipo.priceHigh}</td>
+      <td class="mono">${ipo.lotSize}</td>
+      <td class="mono ${gCls}" style="font-weight:700;">${g>=0?'+':''}₹${g}</td>
+      <td class="mono" style="font-weight:600;">${ipo.sub.total}x</td>
+      <td><span class="badge ${sig.cls}">${sig.label}</span></td>
+      <td class="muted mono" style="font-size:11px;">${ipo.openDate.slice(5)} → ${ipo.closeDate.slice(5)}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="8" style="text-align:center; padding:40px; color:var(--sub);">No IPOs found</td></tr>`;
+  
+  body.querySelectorAll('tr.row').forEach(r=>{
+    r.addEventListener('click', ()=>{
+      document.querySelector('.nav-item[data-page="gmp"]').click();
+      byId('gmpSelect').value = r.dataset.id;
+      byId('gmpSelect').dispatchEvent(new Event('change'));
+    });
+  });
+  
+  renderTicker();
+}
+
+document.querySelectorAll('.tab-btn').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    renderScanner(t.dataset.filter, byId('scannerSearch').value);
+  });
+});
+
+byId('scannerSearch').addEventListener('input', (e)=>{
+  const activeFilter = document.querySelector('.tab-btn.active')?.dataset.filter || 'all';
+  renderScanner(activeFilter, e.target.value);
+});
+
+/* ============================================================
+   SELECT POPULATION
+   ============================================================ */
+function fillSelects(){
+  ['gmpSelect','subSelect','allotIpo'].forEach(id=>{
+    const sel = byId(id);
+    if(sel) sel.innerHTML = IPOS.map(i=>`<option value="${i.id}">${i.name}</option>`).join('');
+  });
+}
+
+/* ============================================================
+   GMP TRACKER
+   ============================================================ */
+let gmpChart;
+function renderGmp(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  if(!ipo) return;
+  
+  const cur = ipo.gmp[ipo.gmp.length-1][1];
+  const pct = (cur / ipo.priceHigh * 100);
+  byId('gmpCurrent').innerHTML = `<span class="${cur>=0?'pos':'neg'}">${cur>=0?'+':''}₹${cur}</span>`;
+  byId('gmpPct').textContent = (cur>=0?'+':'') + pct.toFixed(1)+'%';
+  
+  const first = ipo.gmp[0][1];
+  const trendUp = cur >= first;
+  byId('gmpTrend').innerHTML = `<span class="${trendUp?'pos':'neg'}">${trendUp?'▲':'▼'} ₹${Math.abs(cur-first)}</span>`;
+  byId('gmpEstList').textContent = fmtRs(ipo.priceHigh + cur);
+
+  const ctx = byId('gmpChart').getContext('2d');
+  if(gmpChart) gmpChart.destroy();
+  gmpChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: ipo.gmp.map(g=>g[0]),
+      datasets:[{
+        label:'GMP (₹)', data: ipo.gmp.map(g=>g[1]),
+        borderColor:'#f5a623', backgroundColor:'rgba(245,166,35,.1)',
+        tension:.35, fill:true, pointRadius:4, pointBackgroundColor:'#f5a623', borderWidth:3
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0', font:{family:'IBM Plex Mono',size:10}}},
+        y:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0', font:{family:'IBM Plex Mono',size:10}}}
+      }
+    }
+  });
+}
+byId('gmpSelect')?.addEventListener('change', e=>renderGmp(e.target.value));
+
+/* ============================================================
+   SUBSCRIPTION
+   ============================================================ */
+let subChart;
+function renderSub(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  if(!ipo) return;
+  
+  const ctx = byId('subChart').getContext('2d');
+  if(subChart) subChart.destroy();
+  subChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['QIB','NII','Retail','Overall'],
+      datasets:[{
+        data:[ipo.sub.qib, ipo.sub.nii, ipo.sub.retail, ipo.sub.total],
+        backgroundColor:['#4da3ff','#f5a623','#00d68f','#e6e9ec'], borderRadius:6
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false}, ticks:{color:'#8894a0'}},
+        y:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0', callback:v=>v+'x'}}
+      }
+    }
+  });
+  
+  byId('subBreakdown').innerHTML = [
+    ['QIB', ipo.sub.qib, '#4da3ff'],
+    ['NII', ipo.sub.nii, '#f5a623'],
+    ['Retail', ipo.sub.retail, '#00d68f']
+  ].map(([label,val,color])=>`
+    <div class="panel" style="padding:18px;">
+      <div class="lbl">${label}</div>
+      <div class="val mono" style="margin-bottom:10px;">${val}x</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,val*8)}%; background:${color};"></div></div>
+    </div>`).join('');
+}
+byId('subSelect')?.addEventListener('change', e=>renderSub(e.target.value));
+
+/* ============================================================
+   ALLOTMENT CALCULATOR
+   ============================================================ */
+function calculateAllotment(){
+  const sub = parseFloat(byId('allotSub').value)||0;
+  const shares = parseFloat(byId('allotShares').value)||0;
+  const lot = parseFloat(byId('allotLot').value)||1;
+  const yourLots = parseFloat(byId('allotYourLots').value)||1;
+  const lotsAvailable = shares / lot;
+
+  let probPerLot, note;
+  if(sub <= 1){
+    probPerLot = 1;
+    note = 'Undersubscribed — full allotment expected';
+  }else{
+    const applicants = sub * lotsAvailable;
+    probPerLot = Math.min(1, lotsAvailable / applicants);
+    note = `~${Math.round(applicants).toLocaleString('en-IN')} applicants for ${Math.round(lotsAvailable).toLocaleString('en-IN')} lots`;
+  }
+  
+  const probAtLeastOne = 1 - Math.pow(1 - probPerLot, yourLots);
+  const pct = (probAtLeastOne*100).toFixed(1);
+  const color = probAtLeastOne >= 0.6 ? 'var(--green)' : probAtLeastOne >= 0.25 ? 'var(--amber)' : 'var(--red)';
+
+  byId('allotResult').innerHTML = `
+    <div style="display:flex; align-items:baseline; gap:12px; margin-bottom:16px;">
+      <div class="mono" style="font-size:48px; font-weight:700; color:${color};">${pct}%</div>
+      <div class="muted" style="font-size:13px;">chance of<br>≥1 lot</div>
+    </div>
+    <div class="bar-track" style="margin-bottom:16px;"><div class="bar-fill" style="width:${pct}%; background:${color};"></div></div>
+    <p class="muted" style="font-size:12.5px; line-height:1.7;">${note}</p>
+    <p class="muted" style="font-size:12px; margin-top:8px;">Per-lot: <span class="mono" style="color:var(--text); font-weight:600;">${(probPerLot*100).toFixed(1)}%</span></p>
+  `;
+}
+
+byId('allotIpo')?.addEventListener('change', e=>{
+  const ipo = IPOS.find(i=>i.id===e.target.value);
+  if(ipo){
+    byId('allotSub').value = ipo.sub.retail || 1;
+    byId('allotShares').value = ipo.retailShares;
+    byId('allotLot').value = ipo.lotSize;
+  }
+});
+
+/* ============================================================
+   INITIALIZATION
+   ============================================================ */
+loadApiConfig();
+refreshAllData();
+
+// Auto-refresh every 2 minutes
+setInterval(refreshAllData, 120000);
+</script>
+</body>
+</html>

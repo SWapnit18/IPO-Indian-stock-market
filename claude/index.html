@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d10">
+<title>IPO Hacker — Enhanced Terminal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0d10;
+    --panel:#12161b;
+    --panel-2:#161b21;
+    --line:#232a32;
+    --text:#e6e9ec;
+    --sub:#8894a0;
+    --green:#00d68f;
+    --red:#ff5c5c;
+    --amber:#f5a623;
+    --blue:#4da3ff;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Space Grotesk',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  ::-webkit-scrollbar{height:6px;width:6px;}
+  ::-webkit-scrollbar-thumb{background:#2c333c;border-radius:3px;}
+
+  /* ---- Ticker tape ---- */
+  .ticker-wrap{
+    background:#000; border-bottom:1px solid var(--line);
+    overflow:hidden; white-space:nowrap; padding:7px 0;
+  }
+  .ticker-track{display:inline-block; animation:scroll 32s linear infinite;}
+  .ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll{ from{transform:translateX(0);} to{transform:translateX(-50%);} }
+  .tick-item{display:inline-flex; align-items:center; gap:6px; margin-right:34px; font-family:'IBM Plex Mono',monospace; font-size:12px;}
+  .tick-item .name{color:#c6cdd4; letter-spacing:.02em;}
+  .up{color:var(--green);} .down{color:var(--red);}
+
+  /* ---- Layout ---- */
+  .shell{display:flex; min-height:100vh;}
+  .sidebar{
+    width:210px; flex-shrink:0; background:var(--panel);
+    border-right:1px solid var(--line); padding:18px 0;
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    transition:transform .22s ease;
+  }
+  .brand{padding:0 18px 18px; border-bottom:1px solid var(--line); margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;}
+  .brand .mark{font-size:11px; letter-spacing:.18em; color:var(--amber); font-family:'IBM Plex Mono',monospace;}
+  .brand h1{font-size:19px; margin:4px 0 0; font-weight:700;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px; padding:12px 18px; cursor:pointer;
+    font-size:13.5px; color:var(--sub); border-left:2px solid transparent; transition:.15s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .nav-item:hover{color:var(--text); background:rgba(255,255,255,.02);}
+  .nav-item.active{color:var(--text); border-left-color:var(--amber); background:rgba(245,166,35,.06);}
+  .nav-num{font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:#4a525c; width:16px;}
+
+  .main{flex:1; min-width:0; padding:22px 26px 60px;}
+  .page-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:8px;}
+  .page-head h2{font-size:20px; margin:0; font-weight:700;}
+  .page-head p{margin:2px 0 0; color:var(--sub); font-size:12.5px;}
+
+  /* ---- Mobile top bar & drawer behavior ---- */
+  .mobile-topbar{display:none;}
+  .sidebar-overlay{display:none;}
+  .hamburger{
+    width:36px; height:36px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
+  }
+  .hamburger span, .hamburger span::before, .hamburger span::after{
+    display:block; width:16px; height:2px; background:var(--text); position:relative; transition:.2s;
+  }
+  .hamburger span::before{content:''; position:absolute; top:-5px;}
+  .hamburger span::after{content:''; position:absolute; top:5px;}
+  .sidebar-close{display:none;}
+
+  @media (max-width: 900px){
+    .mobile-topbar{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line);
+      position:sticky; top:0; z-index:40;
+    }
+    .mobile-topbar .brand-inline{display:flex; align-items:center; gap:8px;}
+    .mobile-topbar .brand-inline .mark{font-size:10px; letter-spacing:.16em; color:var(--amber); font-family:'IBM Plex Mono',monospace;}
+    .shell{display:block;}
+    .sidebar{
+      position:fixed; top:0; left:0; height:100vh; width:76vw; max-width:270px;
+      transform:translateX(-100%); z-index:60; box-shadow:8px 0 30px rgba(0,0,0,.5);
+    }
+    .sidebar.open{transform:translateX(0);}
+    .sidebar-close{
+      display:block; background:none; border:1px solid var(--line); color:var(--sub);
+      width:28px; height:28px; border-radius:6px; cursor:pointer;
+    }
+    .sidebar-overlay.open{
+      display:block; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:50;
+    }
+    .main{padding:16px 14px 90px; width:100%;}
+    .page-head{flex-direction:column; align-items:flex-start;}
+    .page-head select{width:100%;}
+    .grid.g4, .grid.g3, .grid.g2{grid-template-columns:1fr 1fr; gap:10px;}
+    .stat .val{font-size:18px;}
+    .panel-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+    .panel-scroll table{min-width:640px;}
+    table{font-size:12px;}
+    th, td{padding:9px 10px;}
+    button.primary{width:100%;}
+    .tab-row{overflow-x:auto; -webkit-overflow-scrolling:touch; flex-wrap:nowrap;}
+    .tab-btn{flex-shrink:0;}
+  }
+  @media (max-width: 480px){
+    .grid.g4, .grid.g3{grid-template-columns:1fr 1fr;}
+    .page-head h2{font-size:18px;}
+    .risk-gauge{width:120px; height:120px;}
+  }
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:6px;}
+  .panel-head{padding:12px 16px; border-bottom:1px solid var(--line); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--sub); display:flex; justify-content:space-between; align-items:center;}
+
+  /* ---- Table ---- */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:#5c6570; padding:10px 14px; border-bottom:1px solid var(--line); font-weight:500;}
+  td{padding:11px 14px; border-bottom:1px solid #1a2027; color:#cfd5db;}
+  tr.row{cursor:pointer; transition:.12s;}
+  tr.row:hover{background:rgba(255,255,255,.025);}
+  .status-pill{font-size:10px; padding:3px 8px; border-radius:20px; font-family:'IBM Plex Mono',monospace; letter-spacing:.03em;}
+  .st-open{background:rgba(0,214,143,.12); color:var(--green); border:1px solid rgba(0,214,143,.3);}
+  .st-upcoming{background:rgba(77,163,255,.12); color:var(--blue); border:1px solid rgba(77,163,255,.3);}
+  .st-closed{background:rgba(136,148,160,.12); color:var(--sub); border:1px solid rgba(136,148,160,.3);}
+  .st-listed{background:rgba(245,166,35,.12); color:var(--amber); border:1px solid rgba(245,166,35,.3);}
+
+  .badge{font-size:10px; padding:2px 7px; border-radius:4px; font-family:'IBM Plex Mono',monospace;}
+  .b-apply{background:rgba(0,214,143,.15); color:var(--green);}
+  .b-watch{background:rgba(245,166,35,.15); color:var(--amber);}
+  .b-avoid{background:rgba(255,92,92,.15); color:var(--red);}
+
+  .grid{display:grid; gap:16px;}
+  .g2{grid-template-columns:1fr 1fr;}
+  .g3{grid-template-columns:repeat(3,1fr);}
+  .g4{grid-template-columns:repeat(4,1fr);}
+  @media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr;}}
+
+  .stat{padding:14px 16px;}
+  .stat .lbl{font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--sub); margin-bottom:6px;}
+  .stat .val{font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600;}
+
+  input, select{
+    background:#0d1116; border:1px solid var(--line); color:var(--text);
+    padding:8px 10px; border-radius:4px; font-family:'IBM Plex Mono',monospace; font-size:13px; width:100%;
+  }
+  label{font-size:11px; color:var(--sub); text-transform:uppercase; letter-spacing:.06em; display:block; margin-bottom:5px;}
+  .field{margin-bottom:14px;}
+  button.primary{
+    background:var(--amber); color:#0a0d10; border:none; padding:10px 16px; border-radius:4px;
+    font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:13px; cursor:pointer;
+  }
+  button.primary:hover{filter:brightness(1.08);}
+  button.ghost{
+    background:transparent; border:1px solid var(--line); color:var(--sub);
+    padding:6px 12px; border-radius:4px; font-size:12px; cursor:pointer;
+  }
+  button.ghost:hover{color:var(--text); border-color:#3a424c;}
+
+  .bar-track{height:8px; background:#0d1116; border-radius:4px; overflow:hidden; border:1px solid var(--line);}
+  .bar-fill{height:100%; border-radius:4px;}
+
+  .risk-gauge{position:relative; width:140px; height:140px; margin:0 auto;}
+
+  .tab-row{display:flex; gap:4px; margin-bottom:14px;}
+  .tab-btn{padding:7px 14px; font-size:12px; border-radius:5px 5px 0 0; cursor:pointer; color:var(--sub); border:1px solid transparent;}
+  .tab-btn.active{color:var(--text); background:var(--panel); border-color:var(--line); border-bottom-color:var(--panel);}
+
+  .hidden{display:none !important;}
+  .muted{color:var(--sub);}
+  .pos{color:var(--green);} .neg{color:var(--red);}
+  a.link{color:var(--blue); text-decoration:none; cursor:pointer;}
+  .footer-note{margin-top:26px; font-size:11px; color:#4a525c; line-height:1.6; border-top:1px solid var(--line); padding-top:14px;}
+</style>
+</head>
+<body>
+
+<div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"></div></div>
+
+<div class="mobile-topbar">
+  <div class="hamburger" id="hamburgerBtn"><span></span></div>
+  <div class="brand-inline"><span class="mark">IPO://TERMINAL</span></div>
+  <div style="width:36px;"></div>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="shell">
+  <div class="sidebar" id="sidebarEl">
+    <div class="brand">
+      <div>
+        <div class="mark">IPO://TERMINAL</div>
+        <h1>IPO Hacker</h1>
+      </div>
+      <button class="sidebar-close" id="sidebarCloseBtn">✕</button>
+    </div>
+    <div class="nav-item active" data-page="scanner"><span class="nav-num">01</span>IPO Scanner</div>
+    <div class="nav-item" data-page="gmp"><span class="nav-num">02</span>GMP Tracker</div>
+    <div class="nav-item" data-page="subscription"><span class="nav-num">03</span>Subscription</div>
+    <div class="nav-item" data-page="allotment"><span class="nav-num">04</span>Allotment Calc</div>
+    <div class="nav-item" data-page="valuation"><span class="nav-num">05</span>Valuation</div>
+    <div class="nav-item" data-page="simulator"><span class="nav-num">06</span>Listing Simulator</div>
+    <div class="nav-item" data-page="risk"><span class="nav-num">07</span>Risk & Signal</div>
+    <div class="nav-item" data-page="history"><span class="nav-num">08</span>IPO History</div>
+    <div class="nav-item" data-page="portfolio"><span class="nav-num">09</span>My Portfolio</div>
+    <div class="nav-item" data-page="research"><span class="nav-num">10</span>Stock Research</div>
+  </div>
+
+  <div class="main">
+    <!-- ============ SCANNER ============ -->
+    <div class="page" id="page-scanner">
+      <div class="page-head">
+        <div><h2>IPO Scanner</h2><p>Live mock feed — upcoming, open & recently closed issues</p></div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <input type="text" id="scannerSearch" placeholder="Search by company name or sector…" style="font-family:'Space Grotesk',sans-serif;">
+      </div>
+      <div class="tab-row">
+        <div class="tab-btn active" data-filter="all">All</div>
+        <div class="tab-btn" data-filter="open">Open</div>
+        <div class="tab-btn" data-filter="upcoming">Upcoming</div>
+        <div class="tab-btn" data-filter="closed">Closed</div>
+        <div class="tab-btn" data-filter="listed">Listed</div>
+      </div>
+      <div class="panel panel-scroll">
+        <table>
+          <thead><tr>
+            <th>Company</th><th>Status</th><th>Price Band</th><th>Lot Size</th>
+            <th>GMP</th><th>Sub (x)</th><th>Signal</th><th>Dates</th>
+          </tr></thead>
+          <tbody id="scannerBody"></tbody>
+        </table>
+      </div>
+      <div id="scannerNoResults" class="hidden panel" style="padding:24px; text-align:center; color:var(--sub); margin-top:0;">No IPOs match your search.</div>
+      <div class="footer-note"><strong style="color:var(--green);">Sunshine Pictures</strong> and <strong style="color:var(--green);">Horizon Industrial Parks</strong> above carry real figures gathered via web search on Aug 20, 2026 (marked "LIVE DATA" — check each detail screen for exact source/timestamp). The remaining rows are illustrative mock data for demonstrating the other modules. Not investment advice — verify every figure against SEBI/exchange/RHP filings before applying, and note GMP is always an unofficial, unregulated estimate regardless of source.</div>
+    </div>
+
+    <!-- ============ GMP TRACKER ============ -->
+    <div class="page hidden" id="page-gmp">
+      <div class="page-head">
+        <div><h2>GMP Tracker</h2><p>Grey market premium history & trend by issue</p></div>
+        <select id="gmpSelect"></select>
+      </div>
+      <div class="grid g4" style="margin-bottom:16px;">
+        <div class="panel stat"><div class="lbl">Current GMP</div><div class="val mono" id="gmpCurrent">—</div></div>
+        <div class="panel stat"><div class="lbl">GMP % of Cap Price</div><div class="val mono" id="gmpPct">—</div></div>
+        <div class="panel stat"><div class="lbl">7-Day Trend</div><div class="val mono" id="gmpTrend">—</div></div>
+        <div class="panel stat"><div class="lbl">Est. Listing Price</div><div class="val mono" id="gmpEstList">—</div></div>
+      </div>
+      <div class="panel" style="padding:16px;">
+        <canvas id="gmpChart" height="90"></canvas>
+      </div>
+    </div>
+
+    <!-- ============ SUBSCRIPTION ============ -->
+    <div class="page hidden" id="page-subscription">
+      <div class="page-head">
+        <div><h2>Subscription Analyzer</h2><p>Category-wise demand — QIB / NII / Retail</p></div>
+        <select id="subSelect"></select>
+      </div>
+      <div class="panel" style="padding:16px; margin-bottom:16px;">
+        <canvas id="subChart" height="110"></canvas>
+      </div>
+      <div class="grid g3" id="subBreakdown"></div>
+    </div>
+
+    <!-- ============ ALLOTMENT CALC ============ -->
+    <div class="page hidden" id="page-allotment">
+      <div class="page-head"><div><h2>Allotment Probability Engine</h2>
+      <p>Estimates the odds of receiving at least one lot in the retail lottery — informational only, does not interact with the actual allotment system</p></div></div>
+      <div class="grid g2">
+        <div class="panel" style="padding:18px;">
+          <div class="field"><label>IPO</label><select id="allotIpo"></select></div>
+          <div class="field"><label>Retail subscription (times)</label><input type="number" id="allotSub" step="0.01"></div>
+          <div class="field"><label>Retail category shares</label><input type="number" id="allotShares"></div>
+          <div class="field"><label>Lot size (shares)</label><input type="number" id="allotLot"></div>
+          <div class="field"><label>Lots applied for by you</label><input type="number" id="allotYourLots" value="1" min="1"></div>
+          <button class="primary" id="calcAllotBtn">Estimate probability</button>
+        </div>
+        <div class="panel" style="padding:18px;">
+          <div class="lbl" style="font-size:11px; text-transform:uppercase; color:var(--sub); margin-bottom:14px;">Result</div>
+          <div id="allotResult">
+            <p class="muted" style="font-size:13px;">Enter figures and estimate to see your odds.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer-note">
+        Method: retail lots available = retail category shares ÷ lot size. Estimated applicants ≈ subscription × lots available (assumes ~1 lot per retail applicant, the common pattern under SEBI's proportionate allotment rules for oversubscribed retail categories). If subscription ≤ 1x, allotment is treated as guaranteed. This is a statistical estimate, not a guarantee — actual allotment is run by the registrar via computerized lottery.
+      </div>
+    </div>
+
+    <!-- ============ VALUATION ============ -->
+    <div class="page hidden" id="page-valuation">
+      <div class="page-head">
+        <div><h2>Valuation Analyzer</h2><p>Fundamentals vs. industry benchmark</p></div>
+        <select id="valSelect"></select>
+      </div>
+      <div class="grid g4" style="margin-bottom:16px;" id="valStats"></div>
+      <div class="panel" style="padding:16px;">
+        <canvas id="valChart" height="90"></canvas>
+      </div>
+    </div>
+
+    <!-- ============ LISTING SIMULATOR ============ -->
+    <div class="page hidden" id="page-simulator">
+      <div class="page-head"><div><h2>Listing Gain Simulator</h2><p>Model your P&L across a range of listing-day prices</p></div></div>
+      <div class="grid g2">
+        <div class="panel" style="padding:18px;">
+          <div class="field"><label>IPO</label><select id="simIpo"></select></div>
+          <div class="field"><label>Issue price (₹)</label><input type="number" id="simPrice"></div>
+          <div class="field"><label>Lot size (shares)</label><input type="number" id="simLot"></div>
+          <div class="field"><label>Lots held</label><input type="number" id="simLots" value="1" min="1"></div>
+          <div class="field"><label>Custom listing gain (%)</label><input type="number" id="simCustom" value="20"></div>
+          <button class="primary" id="simRunBtn">Run simulation</button>
+        </div>
+        <div class="panel panel-scroll" style="padding:0;">
+          <table>
+            <thead><tr><th>Scenario</th><th>Listing Price</th><th>Gain/Lot</th><th>Total P&L</th></tr></thead>
+            <tbody id="simBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ RISK & SIGNAL ============ -->
+    <div class="page hidden" id="page-risk">
+      <div class="page-head">
+        <div><h2>Risk Score & Apply/Avoid Signal</h2><p>Composite of fundamentals, valuation, subscription strength & GMP</p></div>
+        <select id="riskSelect"></select>
+      </div>
+      <div class="grid g2">
+        <div class="panel" style="padding:22px; text-align:center;">
+          <div class="risk-gauge"><canvas id="riskGauge" width="140" height="140"></canvas></div>
+          <div id="riskScoreLabel" style="margin-top:10px; font-family:'IBM Plex Mono',monospace; font-size:26px; font-weight:700;">—</div>
+          <div id="riskSignal" style="margin-top:6px;"></div>
+        </div>
+        <div class="panel" style="padding:18px;">
+          <div class="lbl" style="font-size:11px; text-transform:uppercase; color:var(--sub); margin-bottom:12px;">Factor breakdown</div>
+          <div id="riskFactors"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ HISTORY ============ -->
+    <div class="page hidden" id="page-history">
+      <div class="page-head"><div><h2>IPO History Database</h2><p>Listing-day performance of previously closed issues</p></div></div>
+      <div class="panel panel-scroll">
+        <table>
+          <thead><tr><th>Company</th><th>Issue Price</th><th>Listing Price</th><th>Listing Gain</th><th>Retail Sub</th><th>CMP</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ============ PORTFOLIO ============ -->
+    <div class="page hidden" id="page-portfolio">
+      <div class="page-head"><div><h2>My Applications</h2><p>Track IPOs you've applied to. Saved privately to this browser.</p></div></div>
+      <div class="panel" style="padding:18px; margin-bottom:16px;">
+        <div class="grid g4">
+          <div class="field"><label>IPO name</label><input id="pfName" placeholder="e.g. Nova Fintech Ltd"></div>
+          <div class="field"><label>Lots applied</label><input id="pfLots" type="number" value="1"></div>
+          <div class="field"><label>Amount (₹)</label><input id="pfAmount" type="number"></div>
+          <div class="field"><label>Status</label>
+            <select id="pfStatus"><option>Applied</option><option>Allotted</option><option>Not Allotted</option><option>Listed</option></select>
+          </div>
+        </div>
+        <button class="primary" id="pfAddBtn">Add application</button>
+      </div>
+      <div class="panel panel-scroll">
+        <table>
+          <thead><tr><th>IPO</th><th>Lots</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody id="pfBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ============ STOCK RESEARCH ============ -->
+    <div class="page hidden" id="page-research">
+      <div class="page-head">
+        <div><h2>Stock Research</h2><p>Business model, revenue engine, news & risk score for a company — informational, not financial advice</p></div>
+        <select id="researchSelect"></select>
+      </div>
+      <div id="researchEmpty" class="panel" style="padding:24px; text-align:center; color:var(--sub); font-size:13px;"></div>
+      <div id="researchContent" class="hidden">
+        <div class="grid g2" style="margin-bottom:16px;">
+          <div class="panel" style="padding:18px;">
+            <div class="lbl" style="font-size:11px; text-transform:uppercase; color:var(--sub); margin-bottom:10px;">What the company does</div>
+            <p id="researchBusiness" style="font-size:13.5px; line-height:1.65; color:#cfd5db;"></p>
+          </div>
+          <div class="panel" style="padding:18px;">
+            <div class="lbl" style="font-size:11px; text-transform:uppercase; color:var(--sub); margin-bottom:10px;">How it makes money</div>
+            <p id="researchRevenue" style="font-size:13.5px; line-height:1.65; color:#cfd5db;"></p>
+          </div>
+        </div>
+        <div class="grid g2" style="margin-bottom:16px;">
+          <div class="panel" style="padding:18px;">
+            <div class="lbl" style="font-size:11px; text-transform:uppercase; color:var(--sub); margin-bottom:12px;">Recent news</div>
+            <ul id="researchNews" style="margin:0; padding-left:18px; font-size:13px; color:#cfd5db; line-height:1.9;"></ul>
+          </div>
+          <div class="panel" style="padding:22px; text-align:center;">
+            <div class="risk-gauge"><canvas id="researchGauge" width="140" height="140"></canvas></div>
+            <div id="researchScoreLabel" style="margin-top:10px; font-family:'IBM Plex Mono',monospace; font-size:26px; font-weight:700;">—</div>
+            <div id="researchSignal" style="margin-top:6px;"></div>
+            <p class="muted" style="font-size:11px; margin-top:14px;">Data-driven score, not personal financial advice.</p>
+          </div>
+        </div>
+        <div class="panel panel-scroll">
+          <table>
+            <thead><tr><th>P/E</th><th>Industry P/E</th><th>Revenue (₹Cr)</th><th>Profit (₹Cr)</th><th>Debt/Equity</th><th>Rev Growth</th><th>Profit Growth</th></tr></thead>
+            <tbody id="researchFinRow"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="footer-note">
+        Want a company not listed here? Just type its name in the chat (e.g. "run full research on [company]") and I'll search live, verify the numbers, and add it to this dropdown — this panel only shows companies already researched. This is informational analysis, not a personal recommendation to buy or sell.
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   MOCK DATA
+   ============================================================ */
+const IPOS = [
+  {
+    id:'sunshine-pictures', name:'Sunshine Pictures Ltd', sector:'Media & Entertainment', status:'closed', isReal:true,
+    priceLow:342, priceHigh:360, lotSize:41, issueSizeCr:282.14,
+    openDate:'2026-08-18', closeDate:'2026-08-20', listingDate:'2026-08-25',
+    gmp:[['08-11',0],['08-13',38],['08-15',52],['08-17',61],['08-18',65],['08-19',69]],
+    sub:{qib:0.2, nii:75.01, retail:28.97, emp:1.0, total:27.92},
+    retailShares:2050000, retailAllocPct:35,
+    fin:{pe:28.0, industryPe:35, eps:12.9, revenueCr:74.44, profitCr:null, debtEq:0.06, revGrowth:-28, profitGrowth:16},
+    dataAsOf:'2026-08-20 (final close)', source:'ScanX/Upstox final-close reporting, NSE bid data — see chat citations',
+    research:{
+      business:"Film production, distribution & entertainment company founded in 2007 by Vipul Amrutlal Shah and Shefali Vipul Shah. Has produced 13 commercial films including The Kerala Story, Holiday, Force, Force 2, and Commando.",
+      revenueModel:"Produces films and monetizes them across theatrical release, satellite/TV rights, and OTT/streaming licensing. Revenue is project-based and lumpy — it depends on the release slate and box-office performance in a given year rather than a steady subscription-like income.",
+      news:[
+        "IPO closes today (Aug 20) — final-day bidding, category-wise numbers moving fast.",
+        "GMP climbed from ₹0 (Aug 11) to around ₹69 (Aug 19), implying a modest premium over the ₹360 upper band.",
+        "PAT rose 16% in FY2026 even as total income fell 28% — margin improvement despite a lighter release slate.",
+        "Listing scheduled for Aug 25, 2026 on NSE & BSE."
+      ]
+    }
+  },
+  {
+    id:'horizon-industrial', name:'Horizon Industrial Parks Ltd', sector:'Industrial & Logistics Infra', status:'closed', isReal:true,
+    priceLow:57, priceHigh:60, lotSize:250, issueSizeCr:2600,
+    openDate:'2026-08-17', closeDate:'2026-08-19', listingDate:'2026-08-24',
+    gmp:[['08-13',4.5],['08-17',3.5],['08-18',2.0],['08-19',1.0]],
+    sub:{qib:0.24, nii:0.23, retail:0.61, emp:1.09, total:0.31},
+    retailShares:15170000, retailAllocPct:35,
+    fin:{pe:null, industryPe:30, eps:null, revenueCr:767.84, profitCr:-203, debtEq:0.55, revGrowth:75, profitGrowth:-14},
+    dataAsOf:'2026-08-19', source:'Chittorgarh, IndiaInfoline, PL Capital, TradingView — see chat citations',
+    research:{
+      business:"Blackstone-backed industrial & logistics infrastructure developer, owner and operator, incorporated 2009. Owns 45 Grade-A logistics/industrial assets across 10 major Indian cities totaling ~58 million sq ft, with 93.56% occupancy across 118 enterprise tenants — 54% of leased space held by Fortune 500 companies.",
+      revenueModel:"REIT-like leasing model: builds or acquires large-format warehousing and industrial parks, then earns long-term rental income from enterprise tenants. High EBITDA margin (~79%) because it's primarily collecting rent on already-built assets — but the business is asset-heavy and debt-funded, so finance costs and depreciation weigh heavily on the bottom line.",
+      news:[
+        "IPO closed Aug 19 with tepid demand — only 0.31x overall subscription; retail led at 0.61x, QIB just 0.24x.",
+        "GMP faded through the week: ₹4.50 (Aug 13) down to ₹1 (Aug 19) — grey market cooled as institutional demand stayed weak.",
+        "Total income rose 75% YoY to ₹767.84 Cr, but net loss widened to ₹203 Cr on higher finance costs and depreciation.",
+        "₹2,250 Cr of the ₹2,600 Cr raised is earmarked for debt reduction — aims to cut debt/equity from 1.18x to 0.55x.",
+        "Listing scheduled for Aug 24, 2026 on NSE & BSE."
+      ]
+    }
+  },
+  {
+    id:'quantumsemi', name:'Quantum Semi Devices', sector:'Semiconductors', status:'upcoming',
+    priceLow:520, priceHigh:548, lotSize:27, issueSizeCr:3400,
+    openDate:'2026-08-25', closeDate:'2026-08-27', listingDate:'2026-09-02',
+    gmp:[['08-14',80],['08-15',95],['08-16',110],['08-17',130],['08-18',150],['08-19',165],['08-20',180]],
+    sub:{qib:0, nii:0, retail:0, emp:0, total:0},
+    retailShares:3600000, retailAllocPct:35,
+    fin:{pe:52, industryPe:38, eps:10.5, revenueCr:1900, profitCr:280, debtEq:0.18, revGrowth:41, profitGrowth:58}
+  },
+  {
+    id:'urbannest', name:'UrbanNest Realty', sector:'Real Estate', status:'upcoming',
+    priceLow:205, priceHigh:216, lotSize:69, issueSizeCr:980,
+    openDate:'2026-08-28', closeDate:'2026-08-30', listingDate:'2026-09-05',
+    gmp:[['08-15',2],['08-16',3],['08-17',2],['08-18',4],['08-19',5],['08-20',5]],
+    sub:{qib:0, nii:0, retail:0, emp:0, total:0},
+    retailShares:1500000, retailAllocPct:35,
+    fin:{pe:29, industryPe:24, eps:7.4, revenueCr:540, profitCr:61, debtEq:0.95, revGrowth:15, profitGrowth:11}
+  },
+  {
+    id:'brightpath', name:'BrightPath Diagnostics', sector:'Healthcare', status:'closed',
+    priceLow:310, priceHigh:326, lotSize:46, issueSizeCr:890,
+    openDate:'2026-08-12', closeDate:'2026-08-14', listingDate:'2026-08-20',
+    gmp:[['08-08',40],['08-09',48],['08-10',55],['08-11',62],['08-12',70],['08-13',75],['08-14',82]],
+    sub:{qib:9.8, nii:22.4, retail:6.7, emp:2.0, total:11.9},
+    retailShares:1350000, retailAllocPct:35,
+    fin:{pe:36, industryPe:30, eps:9.1, revenueCr:410, profitCr:58, debtEq:0.21, revGrowth:24, profitGrowth:30}
+  },
+  {
+    id:'steelforge', name:'SteelForge Industries', sector:'Manufacturing', status:'closed',
+    priceLow:150, priceHigh:158, lotSize:95, issueSizeCr:1500,
+    openDate:'2026-08-10', closeDate:'2026-08-12', listingDate:'2026-08-18',
+    gmp:[['08-06',1],['08-07',0],['08-08',-2],['08-09',-1],['08-10',0],['08-11',1],['08-12',1]],
+    sub:{qib:0.9, nii:0.5, retail:0.7, emp:1.0, total:0.8},
+    retailShares:2800000, retailAllocPct:35,
+    fin:{pe:19, industryPe:21, eps:8.3, revenueCr:2200, profitCr:190, debtEq:1.6, revGrowth:6, profitGrowth:2}
+  },
+];
+
+const HISTORY = [
+  {name:'Vertex Cloud', issuePrice:485, listPrice:612, sub:'18.2x', cmp:840},
+  {name:'Fabrico Textiles', issuePrice:96, listPrice:102, sub:'0.6x', cmp:71},
+  {name:'Nimbus Energy', issuePrice:340, listPrice:410, sub:'6.4x', cmp:398},
+  {name:'PixelForge Media', issuePrice:210, listPrice:198, sub:'0.4x', cmp:132},
+  {name:'Coral Biotech', issuePrice:610, listPrice:895, sub:'34.5x', cmp:1120},
+  {name:'Anchor Freight', issuePrice:128, listPrice:135, sub:'1.9x', cmp:118},
+];
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const fmtRs = n => '₹' + Number(n).toLocaleString('en-IN');
+const byId = id => document.getElementById(id);
+const gmpPct = ipo => {
+  const cur = ipo.gmp[ipo.gmp.length-1][1];
+  return (cur / ipo.priceHigh * 100);
+};
+const estListingPrice = ipo => ipo.priceHigh + ipo.gmp[ipo.gmp.length-1][1];
+
+function riskScore(ipo){
+  // Subscription strength (0-100)
+  const subScore = Math.min(100, (ipo.sub.total || 0.01) * 10);
+  // GMP momentum: % of cap price, capped
+  const gScore = Math.min(100, Math.max(0, gmpPct(ipo) * 2.2));
+  // Valuation: cheaper than industry PE = better. Loss-making companies (no PE)
+  // can't be valued on earnings, so score conservatively rather than divide by null.
+  let valScore;
+  if(ipo.fin.pe == null){
+    valScore = 30;
+  } else {
+    const peDelta = (ipo.fin.industryPe - ipo.fin.pe) / ipo.fin.industryPe; // positive = cheap
+    valScore = Math.min(100, Math.max(0, 50 + peDelta * 100));
+  }
+  // Fundamentals: growth minus leverage penalty
+  const fundScore = Math.min(100, Math.max(0,
+    50 + ipo.fin.profitGrowth * 1.2 + ipo.fin.revGrowth * 0.6 - ipo.fin.debtEq * 25
+  ));
+  const composite = subScore*0.3 + gScore*0.25 + valScore*0.2 + fundScore*0.25;
+  return {
+    composite: Math.round(composite),
+    subScore: Math.round(subScore), gScore: Math.round(gScore),
+    valScore: Math.round(valScore), fundScore: Math.round(fundScore)
+  };
+}
+function signalFor(score){
+  if(score >= 65) return {label:'APPLY', cls:'b-apply'};
+  if(score >= 42) return {label:'WATCH', cls:'b-watch'};
+  return {label:'AVOID', cls:'b-avoid'};
+}
+
+/* ============================================================
+   NAV
+   ============================================================ */
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
+    byId('page-'+el.dataset.page).classList.remove('hidden');
+    closeDrawer();
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+
+/* ---- Mobile drawer ---- */
+const sidebarEl = byId('sidebarEl');
+const overlayEl = byId('sidebarOverlay');
+function openDrawer(){ sidebarEl.classList.add('open'); overlayEl.classList.add('open'); }
+function closeDrawer(){ sidebarEl.classList.remove('open'); overlayEl.classList.remove('open'); }
+byId('hamburgerBtn')?.addEventListener('click', openDrawer);
+byId('sidebarCloseBtn')?.addEventListener('click', closeDrawer);
+overlayEl?.addEventListener('click', closeDrawer);
+
+/* ============================================================
+   TICKER
+   ============================================================ */
+function renderTicker(){
+  const items = IPOS.map(ipo=>{
+    const g = ipo.gmp[ipo.gmp.length-1][1];
+    const cls = g>=0 ? 'up' : 'down';
+    const arrow = g>=0 ? '▲' : '▼';
+    return `<span class="tick-item"><span class="name">${ipo.name.toUpperCase()}</span><span class="${cls}">GMP ₹${g} ${arrow}</span><span class="muted">SUB ${ipo.sub.total}x</span></span>`;
+  }).join('');
+  byId('tickerTrack').innerHTML = items + items; // duplicate for seamless loop
+}
+
+/* ============================================================
+   SCANNER
+   ============================================================ */
+function renderScanner(filter='all', query=''){
+  const body = byId('scannerBody');
+  const q = query.trim().toLowerCase();
+  const rows = IPOS.filter(i => (filter==='all' ? true : i.status===filter))
+                    .filter(i => !q || i.name.toLowerCase().includes(q) || i.sector.toLowerCase().includes(q));
+  byId('scannerNoResults').classList.toggle('hidden', rows.length > 0);
+  body.innerHTML = rows.map(ipo=>{
+    const g = ipo.gmp[ipo.gmp.length-1][1];
+    const gCls = g>=0 ? 'pos':'neg';
+    const score = riskScore(ipo).composite;
+    const sig = signalFor(score);
+    const realTag = ipo.isReal ? `<span class="badge" style="background:rgba(0,214,143,.15); color:var(--green); margin-left:6px;">LIVE DATA</span>` : '';
+    return `<tr class="row" data-id="${ipo.id}">
+      <td><strong>${ipo.name}</strong>${realTag}<div class="muted" style="font-size:11px;">${ipo.sector}${ipo.isReal ? ' · as of '+ipo.dataAsOf : ''}</div></td>
+      <td><span class="status-pill st-${ipo.status}">${ipo.status.toUpperCase()}</span></td>
+      <td class="mono">₹${ipo.priceLow}–${ipo.priceHigh}</td>
+      <td class="mono">${ipo.lotSize}</td>
+      <td class="mono ${gCls}">₹${g}</td>
+      <td class="mono">${ipo.sub.total}x</td>
+      <td><span class="badge ${sig.cls}">${sig.label}</span></td>
+      <td class="muted mono" style="font-size:11.5px;">${ipo.openDate.slice(5)} → ${ipo.closeDate.slice(5)}</td>
+    </tr>`;
+  }).join('');
+  body.querySelectorAll('tr.row').forEach(r=>{
+    r.addEventListener('click', ()=>{
+      const nav = document.querySelector('.nav-item[data-page="gmp"]');
+      nav.click();
+      byId('gmpSelect').value = r.dataset.id;
+      byId('gmpSelect').dispatchEvent(new Event('change'));
+    });
+  });
+}
+document.querySelectorAll('.tab-btn').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    renderScanner(t.dataset.filter, byId('scannerSearch').value);
+  });
+});
+byId('scannerSearch').addEventListener('input', (e)=>{
+  const activeFilter = document.querySelector('.tab-btn.active')?.dataset.filter || 'all';
+  renderScanner(activeFilter, e.target.value);
+});
+
+/* ============================================================
+   SELECT POPULATION
+   ============================================================ */
+function fillSelect(sel){
+  sel.innerHTML = IPOS.map(i=>`<option value="${i.id}">${i.name}</option>`).join('');
+}
+['gmpSelect','subSelect','allotIpo','valSelect','simIpo','riskSelect'].forEach(id=>fillSelect(byId(id)));
+
+/* ============================================================
+   GMP TRACKER
+   ============================================================ */
+let gmpChart;
+function renderGmp(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  const cur = ipo.gmp[ipo.gmp.length-1][1];
+  byId('gmpCurrent').innerHTML = `<span class="${cur>=0?'pos':'neg'}">₹${cur}</span>`;
+  byId('gmpPct').textContent = gmpPct(ipo).toFixed(1)+'%';
+  const first = ipo.gmp[0][1];
+  const trendUp = cur >= first;
+  byId('gmpTrend').innerHTML = `<span class="${trendUp?'pos':'neg'}">${trendUp?'▲':'▼'} ₹${Math.abs(cur-first)}</span>`;
+  byId('gmpEstList').textContent = fmtRs(estListingPrice(ipo));
+
+  const ctx = byId('gmpChart').getContext('2d');
+  if(gmpChart) gmpChart.destroy();
+  gmpChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: ipo.gmp.map(g=>g[0]),
+      datasets:[{
+        label:'GMP (₹)', data: ipo.gmp.map(g=>g[1]),
+        borderColor:'#f5a623', backgroundColor:'rgba(245,166,35,.08)',
+        tension:.3, fill:true, pointRadius:3, pointBackgroundColor:'#f5a623'
+      }]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0', font:{family:'IBM Plex Mono',size:10}}},
+        y:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0', font:{family:'IBM Plex Mono',size:10}}}
+      }
+    }
+  });
+}
+byId('gmpSelect').addEventListener('change', e=>renderGmp(e.target.value));
+
+/* ============================================================
+   SUBSCRIPTION
+   ============================================================ */
+let subChart;
+function renderSub(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  const ctx = byId('subChart').getContext('2d');
+  if(subChart) subChart.destroy();
+  subChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['QIB','NII','Retail','Employee','Overall'],
+      datasets:[{
+        data:[ipo.sub.qib, ipo.sub.nii, ipo.sub.retail, ipo.sub.emp, ipo.sub.total],
+        backgroundColor:['#4da3ff','#f5a623','#00d68f','#8b5cf6','#e6e9ec']
+      }]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false}, ticks:{color:'#8894a0'}},
+        y:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0', callback:v=>v+'x'}}
+      }
+    }
+  });
+  const cats = [
+    ['QIB (Qualified Institutional)', ipo.sub.qib, '#4da3ff'],
+    ['NII (HNI)', ipo.sub.nii, '#f5a623'],
+    ['Retail', ipo.sub.retail, '#00d68f'],
+  ];
+  byId('subBreakdown').innerHTML = cats.map(([label,val,color])=>`
+    <div class="panel" style="padding:16px;">
+      <div class="lbl">${label}</div>
+      <div class="val mono" style="margin-bottom:8px;">${val}x</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,val*8)}%; background:${color};"></div></div>
+    </div>`).join('');
+}
+byId('subSelect').addEventListener('change', e=>renderSub(e.target.value));
+
+/* ============================================================
+   ALLOTMENT CALCULATOR
+   ============================================================ */
+function loadAllotDefaults(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  byId('allotSub').value = ipo.sub.retail || 1;
+  byId('allotShares').value = ipo.retailShares;
+  byId('allotLot').value = ipo.lotSize;
+}
+byId('allotIpo').addEventListener('change', e=>loadAllotDefaults(e.target.value));
+
+byId('calcAllotBtn').addEventListener('click', ()=>{
+  const sub = parseFloat(byId('allotSub').value)||0;
+  const shares = parseFloat(byId('allotShares').value)||0;
+  const lot = parseFloat(byId('allotLot').value)||1;
+  const yourLots = parseFloat(byId('allotYourLots').value)||1;
+  const lotsAvailable = shares / lot;
+
+  let probPerLot, note;
+  if(sub <= 1){
+    probPerLot = 1;
+    note = 'Retail category is undersubscribed — full allotment is expected for every valid application.';
+  } else {
+    const applicants = sub * lotsAvailable;
+    probPerLot = Math.min(1, lotsAvailable / applicants); // = 1/sub, lottery approximation
+    note = `Estimated ${Math.round(applicants).toLocaleString('en-IN')} retail applicants competing for ~${Math.round(lotsAvailable).toLocaleString('en-IN')} lots.`;
+  }
+  // Probability of winning at least one lot across N independent applications (approximation)
+  const probAtLeastOne = 1 - Math.pow(1 - probPerLot, yourLots);
+
+  const pct = (probAtLeastOne*100).toFixed(1);
+  const color = probAtLeastOne >= 0.6 ? 'var(--green)' : probAtLeastOne >= 0.25 ? 'var(--amber)' : 'var(--red)';
+
+  byId('allotResult').innerHTML = `
+    <div style="display:flex; align-items:baseline; gap:10px; margin-bottom:14px;">
+      <div class="mono" style="font-size:40px; font-weight:700; color:${color};">${pct}%</div>
+      <div class="muted" style="font-size:13px;">estimated chance of at least one lot</div>
+    </div>
+    <div class="bar-track" style="margin-bottom:14px;"><div class="bar-fill" style="width:${pct}%; background:${color};"></div></div>
+    <p class="muted" style="font-size:12.5px; line-height:1.6;">${note}</p>
+    <p class="muted" style="font-size:12.5px; line-height:1.6;">Per-lot base probability: <span class="mono" style="color:var(--text);">${(probPerLot*100).toFixed(1)}%</span></p>
+  `;
+});
+
+/* ============================================================
+   VALUATION
+   ============================================================ */
+let valChart;
+function renderVal(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  const f = ipo.fin;
+  byId('valStats').innerHTML = `
+    <div class="panel stat"><div class="lbl">P/E vs Industry</div><div class="val mono">${f.pe} <span class="muted" style="font-size:13px;">/ ${f.industryPe}</span></div></div>
+    <div class="panel stat"><div class="lbl">EPS</div><div class="val mono">₹${f.eps}</div></div>
+    <div class="panel stat"><div class="lbl">Debt/Equity</div><div class="val mono">${f.debtEq}</div></div>
+    <div class="panel stat"><div class="lbl">Profit Growth YoY</div><div class="val mono ${f.profitGrowth>=0?'pos':'neg'}">${f.profitGrowth}%</div></div>
+  `;
+  const ctx = byId('valChart').getContext('2d');
+  if(valChart) valChart.destroy();
+  valChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['Revenue (₹Cr)','Profit (₹Cr)','Rev Growth %','Profit Growth %'],
+      datasets:[{
+        data:[f.revenueCr, f.profitCr, f.revGrowth, f.profitGrowth],
+        backgroundColor:['#4da3ff','#00d68f','#f5a623','#8b5cf6']
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1a2027'}, ticks:{color:'#8894a0'}},
+        y:{grid:{display:false}, ticks:{color:'#8894a0'}}
+      }
+    }
+  });
+}
+byId('valSelect').addEventListener('change', e=>renderVal(e.target.value));
+
+/* ============================================================
+   LISTING GAIN SIMULATOR
+   ============================================================ */
+function loadSimDefaults(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  byId('simPrice').value = ipo.priceHigh;
+  byId('simLot').value = ipo.lotSize;
+}
+byId('simIpo').addEventListener('change', e=>loadSimDefaults(e.target.value));
+
+byId('simRunBtn').addEventListener('click', ()=>{
+  const price = parseFloat(byId('simPrice').value)||0;
+  const lot = parseFloat(byId('simLot').value)||0;
+  const lots = parseFloat(byId('simLots').value)||1;
+  const custom = parseFloat(byId('simCustom').value)||0;
+  const shares = lot * lots;
+  const invested = price * shares;
+
+  const scenarios = [
+    ['Flat listing', 0],
+    ['Mild gain', 10],
+    ['Strong gain', 25],
+    ['Blockbuster', 50],
+    ['Listing loss', -10],
+    ['Your scenario', custom],
+  ];
+  byId('simBody').innerHTML = scenarios.map(([label,pct])=>{
+    const listPrice = price * (1+pct/100);
+    const gainPerLot = (listPrice - price) * lot;
+    const totalPL = (listPrice - price) * shares;
+    const cls = totalPL>=0?'pos':'neg';
+    return `<tr>
+      <td>${label} <span class="muted mono" style="font-size:11px;">(${pct>=0?'+':''}${pct}%)</span></td>
+      <td class="mono">₹${listPrice.toFixed(2)}</td>
+      <td class="mono ${cls}">${gainPerLot>=0?'+':''}₹${gainPerLot.toFixed(0)}</td>
+      <td class="mono ${cls}">${totalPL>=0?'+':''}₹${totalPL.toFixed(0)}</td>
+    </tr>`;
+  }).join('') + `<tr><td colspan="3" class="muted">Invested amount</td><td class="mono">₹${invested.toFixed(0)}</td></tr>`;
+});
+
+/* ============================================================
+   RISK & SIGNAL
+   ============================================================ */
+function renderRisk(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  const r = riskScore(ipo);
+  const sig = signalFor(r.composite);
+  byId('riskScoreLabel').textContent = r.composite;
+  byId('riskSignal').innerHTML = `<span class="badge ${sig.cls}" style="font-size:12px; padding:5px 14px;">${sig.label}</span>`;
+
+  const factors = [
+    ['Subscription strength', r.subScore, '#00d68f'],
+    ['GMP momentum', r.gScore, '#f5a623'],
+    ['Valuation vs. industry', r.valScore, '#4da3ff'],
+    ['Fundamentals (growth/debt)', r.fundScore, '#8b5cf6'],
+  ];
+  byId('riskFactors').innerHTML = factors.map(([label,val,color])=>`
+    <div style="margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px;">
+        <span class="muted">${label}</span><span class="mono">${val}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${val}%; background:${color};"></div></div>
+    </div>`).join('');
+
+  const ctx = byId('riskGauge').getContext('2d');
+  ctx.clearRect(0,0,140,140);
+  const angleTotal = Math.PI * 1.5;
+  const start = Math.PI * 0.75;
+  ctx.lineWidth = 12; ctx.lineCap='round';
+  ctx.strokeStyle = '#1a2027';
+  ctx.beginPath(); ctx.arc(70,70,58,start,start+angleTotal); ctx.stroke();
+  const scoreColor = r.composite>=65?'#00d68f':r.composite>=42?'#f5a623':'#ff5c5c';
+  ctx.strokeStyle = scoreColor;
+  ctx.beginPath(); ctx.arc(70,70,58,start,start+angleTotal*(r.composite/100)); ctx.stroke();
+}
+byId('riskSelect').addEventListener('change', e=>renderRisk(e.target.value));
+
+/* ============================================================
+   HISTORY
+   ============================================================ */
+function renderHistory(){
+  byId('historyBody').innerHTML = HISTORY.map(h=>{
+    const gain = ((h.listPrice-h.issuePrice)/h.issuePrice*100);
+    const cls = gain>=0?'pos':'neg';
+    return `<tr>
+      <td><strong>${h.name}</strong></td>
+      <td class="mono">₹${h.issuePrice}</td>
+      <td class="mono">₹${h.listPrice}</td>
+      <td class="mono ${cls}">${gain>=0?'+':''}${gain.toFixed(1)}%</td>
+      <td class="mono">${h.sub}</td>
+      <td class="mono">₹${h.cmp}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================================================
+   PORTFOLIO (persisted via window.storage)
+   ============================================================ */
+async function loadPortfolio(){
+  try{
+    const res = await window.storage.get('portfolio', false);
+    return res ? JSON.parse(res.value) : [];
+  }catch(e){ return []; }
+}
+async function savePortfolio(list){
+  try{ await window.storage.set('portfolio', JSON.stringify(list), false); }catch(e){}
+}
+async function renderPortfolio(){
+  const list = await loadPortfolio();
+  byId('pfBody').innerHTML = list.length ? list.map((p,idx)=>`
+    <tr>
+      <td>${p.name}</td>
+      <td class="mono">${p.lots}</td>
+      <td class="mono">₹${Number(p.amount).toLocaleString('en-IN')}</td>
+      <td><span class="badge b-watch">${p.status}</span></td>
+      <td><button class="ghost" data-idx="${idx}">Remove</button></td>
+    </tr>`).join('') : `<tr><td colspan="5" class="muted" style="text-align:center; padding:26px;">No applications tracked yet.</td></tr>`;
+  byId('pfBody').querySelectorAll('button.ghost').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      const list = await loadPortfolio();
+      list.splice(parseInt(b.dataset.idx),1);
+      await savePortfolio(list);
+      renderPortfolio();
+    });
+  });
+}
+byId('pfAddBtn').addEventListener('click', async ()=>{
+  const name = byId('pfName').value.trim();
+  if(!name) return;
+  const entry = {
+    name, lots: byId('pfLots').value || 1,
+    amount: byId('pfAmount').value || 0,
+    status: byId('pfStatus').value
+  };
+  const list = await loadPortfolio();
+  list.push(entry);
+  await savePortfolio(list);
+  byId('pfName').value=''; byId('pfAmount').value='';
+  renderPortfolio();
+});
+
+/* ============================================================
+   STOCK RESEARCH
+   ============================================================ */
+let researchGaugeChart;
+function initResearch(){
+  const researched = IPOS.filter(i => i.research);
+  const sel = byId('researchSelect');
+  if(!researched.length){
+    sel.classList.add('hidden');
+    byId('researchEmpty').textContent = 'No companies researched yet — name one in chat to get started.';
+    byId('researchEmpty').classList.remove('hidden');
+    byId('researchContent').classList.add('hidden');
+    return;
+  }
+  sel.innerHTML = researched.map(i=>`<option value="${i.id}">${i.name}</option>`).join('');
+  sel.addEventListener('change', e=>renderResearch(e.target.value));
+  renderResearch(researched[0].id);
+}
+function renderResearch(id){
+  const ipo = IPOS.find(i=>i.id===id);
+  if(!ipo || !ipo.research){
+    byId('researchEmpty').textContent = 'No research on file for this company yet.';
+    byId('researchEmpty').classList.remove('hidden');
+    byId('researchContent').classList.add('hidden');
+    return;
+  }
+  byId('researchEmpty').classList.add('hidden');
+  byId('researchContent').classList.remove('hidden');
+
+  byId('researchBusiness').textContent = ipo.research.business;
+  byId('researchRevenue').textContent = ipo.research.revenueModel;
+  byId('researchNews').innerHTML = ipo.research.news.map(n=>`<li>${n}</li>`).join('');
+
+  const f = ipo.fin;
+  byId('researchFinRow').innerHTML = `<tr>
+    <td class="mono">${f.pe ?? 'N/A (loss-making)'}</td>
+    <td class="mono">${f.industryPe}</td>
+    <td class="mono">${f.revenueCr ?? '—'}</td>
+    <td class="mono ${f.profitCr < 0 ? 'neg':''}">${f.profitCr ?? '—'}</td>
+    <td class="mono">${f.debtEq}</td>
+    <td class="mono ${f.revGrowth>=0?'pos':'neg'}">${f.revGrowth}%</td>
+    <td class="mono ${f.profitGrowth>=0?'pos':'neg'}">${f.profitGrowth}%</td>
+  </tr>`;
+
+  const r = riskScore(ipo);
+  const sig = signalFor(r.composite);
+  byId('researchScoreLabel').textContent = r.composite;
+  byId('researchSignal').innerHTML = `<span class="badge ${sig.cls}" style="font-size:12px; padding:5px 14px;">${sig.label}</span>`;
+
+  const ctx = byId('researchGauge').getContext('2d');
+  ctx.clearRect(0,0,140,140);
+  const angleTotal = Math.PI * 1.5;
+  const start = Math.PI * 0.75;
+  ctx.lineWidth = 12; ctx.lineCap='round';
+  ctx.strokeStyle = '#1a2027';
+  ctx.beginPath(); ctx.arc(70,70,58,start,start+angleTotal); ctx.stroke();
+  const scoreColor = r.composite>=65?'#00d68f':r.composite>=42?'#f5a623':'#ff5c5c';
+  ctx.strokeStyle = scoreColor;
+  ctx.beginPath(); ctx.arc(70,70,58,start,start+angleTotal*(r.composite/100)); ctx.stroke();
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderTicker();
+renderScanner();
+renderGmp(IPOS[0].id);
+renderSub(IPOS[0].id);
+loadAllotDefaults(IPOS[0].id);
+renderVal(IPOS[0].id);
+loadSimDefaults(IPOS[0].id);
+renderRisk(IPOS[0].id);
+renderHistory();
+renderPortfolio();
+initResearch();
+</script>
+</body>
+</html>
